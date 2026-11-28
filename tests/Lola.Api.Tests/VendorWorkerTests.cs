@@ -37,6 +37,14 @@ public sealed class VendorWorkerTests
                 new FakeTenantAuditLog())
             .AddSingleton<Lola.Application.Aus.IAusResultsStore>(
                 new NoopAusResultsStore())
+            .AddSingleton<Lola.Application.Credit.ICreditReportStore>(
+                new NoopCreditReportStore())
+            .AddSingleton<Lola.Application.Credit.IAvmResultsStore>(
+                new NoopAvmResultsStore())
+            .AddSingleton<Lola.Application.Applications.IApplicationRepository>(
+                new NoopApplicationRepository())
+            .AddSingleton<Lola.Application.Pricing.IRateLockRepository>(
+                new NoopRateLockRepository())
             .AddSingleton<Lola.Application.Events.IConditionRepository>(
                 new NoopConditionRepository())
             .BuildServiceProvider();
@@ -374,4 +382,70 @@ public sealed class VendorWorkerTests
         public Task SetIspprIdsAsync(string t, string c, string cu, CancellationToken ct) => throw new NotImplementedException();
         public Task SetIspprKeyAsync(string t, string k, string w, CancellationToken ct) => throw new NotImplementedException();
     }
+    private sealed class NoopCreditReportStore
+        : Lola.Application.Credit.ICreditReportStore
+    {
+        public Task<Lola.Application.Credit.CreditReportRow> AddReportAsync(
+            string appId, string? orderId, int bureausCount, int? eq,
+            int? tu, int? xp, string? meq, string? mtu, string? mxp,
+            int? repScore, string? repModel, int l30, int l60, int l90,
+            string mergedJson, string? rawJson, string hash,
+            string actor, CancellationToken ct)
+            => throw new System.NotSupportedException(
+                "non-credit worker tests never store reports");
+        public Task<IReadOnlyList<Lola.Application.Credit.CreditReportRow>>
+            ListReportsAsync(string appId, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<Lola.Application.Credit.CreditReportRow>>([]);
+    }
+
+    private sealed class NoopAvmResultsStore
+        : Lola.Application.Credit.IAvmResultsStore
+    {
+        public Task<Lola.Application.Credit.AvmResultRow> AddResultAsync(
+            string appId, string? orderId, decimal? value,
+            decimal? confidence, decimal? fsd, string? valuationDate,
+            string? model, string? rawJson, string hash, string actor,
+            CancellationToken ct)
+            => throw new System.NotSupportedException();
+        public Task<IReadOnlyList<Lola.Application.Credit.AvmResultRow>>
+            ListResultsAsync(string appId, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<Lola.Application.Credit.AvmResultRow>>([]);
+    }
+
+    private sealed class NoopApplicationRepository
+        : Lola.Application.Applications.IApplicationRepository
+    {
+        public Task<Lola.Application.Applications.ApplicationRecord?> GetAsync(
+            string id, CancellationToken ct = default)
+            => Task.FromResult<Lola.Application.Applications.ApplicationRecord?>(null);
+        public Task InsertAsync(string id, Lola.Domain.Applications.ApplicationDocument doc, string status, string? borrowerUserId, string writtenBy, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<int> WriteVersionAsync(string id, Lola.Domain.Applications.ApplicationDocument doc, string status, string writtenBy, bool submitted, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<(int Version, Lola.Domain.Applications.ApplicationDocument Doc)> PatchDraftAsync(string id, IReadOnlyDictionary<string, string> patch, string writtenBy, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task UpdateStatusAsync(string id, string status, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task EnsureTridClockStartAsync(string id, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task UpdatePipelineStepAsync(string id, string step, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task RecordStepEventAsync(string id, string step, string event_, string actor, string? reason, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<IReadOnlyList<Lola.Application.Applications.StepEventDto>> ListStepEventsAsync(string id, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<IReadOnlyList<Lola.Application.Applications.ApplicationRetentionRow>> RetentionWindowsAsync(CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<IReadOnlyList<Lola.Application.Applications.ApplicationMeta>> ListAsync(CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<bool> IsPartnerLinkedAsync(string appId, string partnerUserId, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<IReadOnlyList<string>> LinkedAppIdsForPartnerAsync(string partnerUserId, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<Lola.Application.Applications.ApplicationPage> ListScopedAsync(Lola.Application.Applications.ActorScope scope, string? actorId, int skip, int take, bool includeNames, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<Lola.Application.Applications.ScopedApplicationMeta?> GetScopedMetaAsync(string id, Lola.Application.Applications.ActorScope scope, string? actorId, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<string?> GetDocValueAsync(string id, string path, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task LinkAsync(Lola.Application.Applications.PartnerLink link, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<bool> RevokeAsync(string appId, string partnerUserId, string revokedUtc, CancellationToken ct = default) => throw new System.NotSupportedException();
+    }
+
+    private sealed class NoopRateLockRepository
+        : Lola.Application.Pricing.IRateLockRepository
+    {
+        public Task<Lola.Application.Pricing.RateLockRecord?> GetActiveAsync(
+            string appId, CancellationToken ct = default)
+            => Task.FromResult<Lola.Application.Pricing.RateLockRecord?>(null);
+        public Task InsertAsync(Lola.Application.Pricing.RateLockRecord row, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<IReadOnlyList<Lola.Application.Pricing.RateLockRecord>> ListAsync(string appId, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task UnlockAsync(string lockId, string reason, string unlockedBy, string unlockedUtc, CancellationToken ct = default) => throw new System.NotSupportedException();
+    }
+
 }

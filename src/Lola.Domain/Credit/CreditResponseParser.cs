@@ -52,6 +52,12 @@ public static class CreditResponseParser
             .FirstOrDefault(e => e.Name.LocalName == "CREDIT_RESPONSE");
         if (response is null)
             return new ParseOutcome(false, "no CREDIT_RESPONSE element", null);
+        return ParseElement(response, fallbackBureau);
+    }
+
+    private static ParseOutcome ParseElement(XElement response,
+        string? fallbackBureau)
+    {
 
         // Scores — first score wins per bureau file; model name tags
         // are preserved raw, never blended.
@@ -101,6 +107,22 @@ public static class CreditResponseParser
 
         return new ParseOutcome(true, null,
             new BureauFile(bureau, score, model, tradelines));
+    }
+
+    /// Multi-bureau document support: a tri-merge response may pack
+    /// several CREDIT_RESPONSE elements (one per repository). Each
+    /// parses independently — a malformed sibling never sinks the
+    /// parseable bureaus.
+    public static IReadOnlyList<ParseOutcome> ParseAll(string xml)
+    {
+        var doc = ParseSafe(xml, out var error);
+        if (doc is null)
+            return [new ParseOutcome(false, error ?? "malformed xml", null)];
+        var responses = doc.Descendants()
+            .Where(e => e.Name.LocalName == "CREDIT_RESPONSE").ToList();
+        if (responses.Count == 0)
+            return [new ParseOutcome(false, "no CREDIT_RESPONSE element", null)];
+        return responses.Select(r => ParseElement(r, null)).ToList();
     }
 
     internal static decimal? Dec(string? raw)

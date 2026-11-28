@@ -38,5 +38,9 @@ public static class VendorEgress
             {
                 "ApplicationId", "Version", "MismoJson"
             },
+            [VendorKind.Avm] = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "Street", "City", "State", "Zip"
+            },
         };
 }

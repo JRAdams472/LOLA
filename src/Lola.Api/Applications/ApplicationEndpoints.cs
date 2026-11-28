@@ -464,6 +464,38 @@ public static class ApplicationEndpoints
                 new Lola.Application.Aus.SubmitAusCommand(id, appId,
                     Actor(user), LolaPolicies.ScopeFor(user), vendor), ct)));
 
+        // Credit tri-merge + AVM (M26 P2, MPE-322) — kind-pinned order
+        // endpoints through the vendor seam; posture reads carry
+        // summary + lineage, never tradeline-level data. Staff-only
+        // (handlers re-check scope).
+        group.MapPost("/{appId}/credit/order", async (string id,
+                string appId, ClaimsPrincipal user,
+                IMessageBus bus, CancellationToken ct) => await
+            Guarded(id, async () => await bus.InvokeAsync<Lola.Application.Vendors.VendorOrderAccepted>(
+                new Lola.Application.Vendors.PlaceVendorOrderCommand(id, appId,
+                    Actor(user), LolaPolicies.ScopeFor(user), "credit"), ct)));
+
+        group.MapGet("/{appId}/credit", async (string id,
+                string appId, ClaimsPrincipal user, IMessageBus bus,
+                CancellationToken ct) => await
+            Guarded(id, async () => await bus.InvokeAsync<Lola.Application.Credit.CreditReportDto>(
+                new Lola.Application.Credit.GetApplicationCreditQuery(id, appId,
+                    Actor(user), LolaPolicies.ScopeFor(user)), ct)));
+
+        group.MapPost("/{appId}/avm/order", async (string id,
+                string appId, ClaimsPrincipal user,
+                IMessageBus bus, CancellationToken ct) => await
+            Guarded(id, async () => await bus.InvokeAsync<Lola.Application.Vendors.VendorOrderAccepted>(
+                new Lola.Application.Vendors.PlaceVendorOrderCommand(id, appId,
+                    Actor(user), LolaPolicies.ScopeFor(user), "avm"), ct)));
+
+        group.MapGet("/{appId}/avm", async (string id,
+                string appId, ClaimsPrincipal user, IMessageBus bus,
+                CancellationToken ct) => await
+            Guarded(id, async () => await bus.InvokeAsync<Lola.Application.Credit.AvmReportDto>(
+                new Lola.Application.Credit.GetApplicationAvmQuery(id, appId,
+                    Actor(user), LolaPolicies.ScopeFor(user)), ct)));
+
         // Pipeline step history (MPE-112) — append-only named-step log.
         group.MapGet("/{appId}/steps", async (string id, string appId,
                 ClaimsPrincipal user, IMessageBus bus, CancellationToken ct) => await

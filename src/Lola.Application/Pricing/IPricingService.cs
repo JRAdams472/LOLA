@@ -41,7 +41,10 @@ public sealed record PropertySection(
 
 public sealed record BorrowerSection(
     int? CreditScore, string? CreditModel, bool? FirstTimeBuyer,
-    bool? SelfEmployed);
+    bool? SelfEmployed,
+    // M26: 30/60/90-day late counts over the 24-month lookback —
+    // credit attributes like the score, never identity data.
+    int? Lates30 = null, int? Lates60 = null, int? Lates90 = null);
 
 public sealed record ScenarioSection(int? LockTermDays, string? AsOf);
 

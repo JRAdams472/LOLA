@@ -15,6 +15,7 @@ public static class VendorGuards
         VendorKind.Flood => "flood",
         VendorKind.Fraud => "fraud",
         VendorKind.Aus => "aus",
+        VendorKind.Avm => "avm",
         _ => throw DomainException.BadRequest(
             $"unknown vendor kind '{kind}'")
     };
@@ -28,6 +29,7 @@ public static class VendorGuards
             "flood" => VendorKind.Flood,
             "fraud" => VendorKind.Fraud,
             "aus" => VendorKind.Aus,
+            "avm" => VendorKind.Avm,
             _ => throw DomainException.BadRequest(
                 $"unknown vendor kind '{token}'")
         };

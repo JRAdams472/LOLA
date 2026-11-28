@@ -471,6 +471,10 @@ builder.Services.AddScoped<Lola.Application.Compliance.IHmdaRepository,
     HmdaRepository>();
 builder.Services.AddScoped<Lola.Application.Aus.IAusResultsStore,
     AusRepository>();
+builder.Services.AddScoped<Lola.Application.Credit.ICreditReportStore,
+    CreditRepository>();
+builder.Services.AddScoped<Lola.Application.Credit.IAvmResultsStore,
+    CreditRepository>();
 builder.Services.AddSingleton(new Lola.Application.Compliance.HmdaOptions
 {
     Lei = builder.Configuration["HMDA__LEI"]
@@ -575,6 +579,18 @@ builder.Services.AddSingleton<Lola.Application.Vendors.IVendorAdapter>(
             builder.Configuration["AUS_LPA_BASEURL"]
                 ?? throw new InvalidOperationException(
                     "AUS_LPA_BASEURL required when VENDOR_ADAPTER=lpa")),
+        // M26: credit bureau (Xactus-targeted) + AVM adapters —
+        // synchronous vendor shapes behind the same seam.
+        "credit" => new Lola.Infrastructure.Vendors.CreditBureauAdapter(
+            new System.Net.Http.HttpClient(),
+            builder.Configuration["CREDIT_BUREAU_BASEURL"]
+                ?? throw new InvalidOperationException(
+                    "CREDIT_BUREAU_BASEURL required when VENDOR_ADAPTER=credit")),
+        "avm" => new Lola.Infrastructure.Vendors.AvmAdapter(
+            new System.Net.Http.HttpClient(),
+            builder.Configuration["AVM_BASEURL"]
+                ?? throw new InvalidOperationException(
+                    "AVM_BASEURL required when VENDOR_ADAPTER=avm")),
         var other => throw new InvalidOperationException(
             $"unknown VENDOR_ADAPTER '{other}'")
     });
