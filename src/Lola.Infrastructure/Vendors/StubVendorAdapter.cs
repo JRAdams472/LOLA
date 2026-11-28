@@ -41,7 +41,8 @@ public sealed class StubVendorAdapter : IVendorAdapter
     public IReadOnlySet<VendorKind> Kinds { get; } = new HashSet<VendorKind>
     {
         VendorKind.Credit, VendorKind.Voe, VendorKind.Voi,
-        VendorKind.Flood, VendorKind.Fraud, VendorKind.Aus
+        VendorKind.Flood, VendorKind.Fraud, VendorKind.Aus,
+        VendorKind.Avm
     };
 
     public Task<VendorReceipt> SubmitAsync(VendorOrderRequest order,
@@ -118,19 +119,7 @@ public sealed class StubVendorAdapter : IVendorAdapter
     public static JsonObject Report(VendorKind kind, string externalId)
         => kind switch
         {
-            VendorKind.Credit => new JsonObject
-            {
-                ["reportType"] = "tri-merge",
-                ["externalId"] = externalId,
-                ["bureaus"] = new JsonArray(
-                    Bureau("Experian", 742),
-                    Bureau("Equifax", 738),
-                    Bureau("TransUnion", 751)),
-                ["decisionScore"] = 744,
-                ["tradelineCount"] = 7,
-                ["inquiryCount90d"] = 1,
-                ["publicRecordCount"] = 0
-            },
+            VendorKind.Credit => CreditReport(externalId),
             VendorKind.Voe => new JsonObject
             {
                 ["verificationType"] = "employment",
@@ -195,29 +184,93 @@ public sealed class StubVendorAdapter : IVendorAdapter
                         "LTV within program limits")),
                 ["documentationLevel"] = "standard"
             },
+            VendorKind.Avm => AvmReport(externalId),
             _ => new JsonObject { ["externalId"] = externalId }
         };
 
-    private static JsonObject Bureau(string name, int score)
+    /// Canonical credit completion shape (M26) — per-bureau files
+    /// with tradelines rich enough for tri-merge + liability
+    /// reconciliation: creditor/mask/type/balance/payment/status/
+    /// reported month + month-tagged late events. The stub IS the
+    /// normalized shape real adapters convert into (M25 discipline).
+    /// Cross-bureau conflicts are intentional: the merge's
+    /// most-recent-reporting rule should pick TransUnion's numbers
+    /// (2026-11) for the shared revolving account.
+    private static JsonObject CreditReport(string externalId)
+        => new()
+        {
+            ["reportType"] = "tri-merge",
+            ["externalId"] = externalId,
+            ["bureaus"] = new JsonArray(
+                CreditBureau("equifax", 724, "FICO 10T",
+                    CreditTradeline("FIRST SYNTHETIC MORTGAGE", "****0456",
+                        "mortgage", 286400m, 1875m, "current", "2026-10"),
+                    CreditTradeline("CAPITAL ONE", "****7788", "revolving",
+                        4125m, 121m, "current", "2026-10",
+                        ("2025-06", 30))),
+                CreditBureau("transunion", 731, "VantageScore 4.0",
+                    CreditTradeline("FIRST SYNTHETIC MORTGAGE", "****0456",
+                        "mortgage", 285975m, 1875m, "current", "2026-11"),
+                    CreditTradeline("CAPITAL ONE NA", "****7788", "revolving",
+                        3890m, 118m, "current", "2026-11",
+                        ("2025-06", 30))),
+                CreditBureau("experian", 718, "FICO 10T",
+                    CreditTradeline("FIRST SYNTHETIC MTG", "****0456",
+                        "mortgage", 287105m, 1880m, "current", "2026-09"),
+                    CreditTradeline("CAPITAL ONE BANK", "****7788",
+                        "revolving", 4302m, 125m, "current", "2026-09"),
+                    CreditTradeline("SYNTHETIC STUDENT LOAN", "****6505",
+                        "student", 24500m, 210m, "current", "2026-10",
+                        ("2025-08", 30), ("2025-09", 60)))),
+        };
+
+    private static JsonObject CreditBureau(string name, int score,
+        string model, params JsonObject[] tradelines)
         => new()
         {
             ["bureau"] = name,
             ["score"] = score,
-            ["scoreModel"] = "fico-10t",
+            ["scoreModel"] = model,
             ["tradelines"] = new JsonArray(
-                Tradeline("mortgage", "current", 0),
-                Tradeline("revolving", "current", 412),
-                Tradeline("installment", "current", 221))
+                tradelines.Select(t => (JsonNode)t).ToArray())
         };
 
-    private static JsonObject Tradeline(
-        string type, string status, decimal balance)
+    private static JsonObject CreditTradeline(string creditor,
+        string mask, string type, decimal balance, decimal payment,
+        string status, string reported,
+        params (string month, int severity)[] lates)
         => new()
         {
+            ["creditor"] = creditor,
+            ["accountMask"] = mask,
             ["type"] = type,
-            ["status"] = status,
             ["balance"] = balance,
-            ["delinquent30"] = false
+            ["monthlyPayment"] = payment,
+            ["status"] = status,
+            ["reportedDate"] = reported,
+            ["lates"] = new JsonArray(lates.Select(l => (JsonNode)
+                new JsonObject
+                {
+                    ["month"] = l.month,
+                    ["severity"] = l.severity
+                }).ToArray())
+        };
+
+    /// Canonical AVM completion shape (M26) — normalized value/
+    /// confidence/fsd/model exactly as the real adapter produces
+    /// from the HouseCanary-shaped vendor response.
+    private static JsonObject AvmReport(string externalId)
+        => new()
+        {
+            ["reportType"] = "avm",
+            ["externalId"] = externalId,
+            ["value"] = 512000m,
+            ["confidence"] = 94m,
+            ["fsd"] = 0.06m,
+            ["valueLow"] = 481280m,
+            ["valueHigh"] = 542720m,
+            ["valuationDate"] = "2026-11-14",
+            ["model"] = "stub-avm fixture-1.0"
         };
 
     private static JsonObject CanonicalFinding(string code,
@@ -241,6 +294,7 @@ public sealed class StubVendorAdapter : IVendorAdapter
         VendorKind.Flood => "flood",
         VendorKind.Fraud => "fraud",
         VendorKind.Aus => "aus",
+        VendorKind.Avm => "avm",
         _ => "unknown"
     };
 
@@ -254,6 +308,7 @@ public sealed class StubVendorAdapter : IVendorAdapter
                 "flood" => VendorKind.Flood,
                 "fraud" => VendorKind.Fraud,
                 "aus" => VendorKind.Aus,
+                "avm" => VendorKind.Avm,
                 _ => VendorKind.Credit
             }
             : VendorKind.Credit;

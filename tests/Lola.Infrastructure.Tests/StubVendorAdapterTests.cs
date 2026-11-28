@@ -17,10 +17,11 @@ public sealed class StubVendorAdapterTests
         "1 Main St", "Austin", "TX", "78701");
 
     [Fact]
-    public void Covers_all_five_kinds()
+    public void Covers_all_seven_kinds()
         => _adapter.Kinds.ShouldBe([
             VendorKind.Credit, VendorKind.Voe, VendorKind.Voi,
-            VendorKind.Flood, VendorKind.Fraud, VendorKind.Aus]);
+            VendorKind.Flood, VendorKind.Fraud, VendorKind.Aus,
+            VendorKind.Avm]);
 
     [Fact]
     public async Task Submit_returns_a_deterministic_kind_tagged_receipt()
@@ -145,7 +146,9 @@ public sealed class StubVendorAdapterTests
     }
 
     [Theory]
-    [InlineData(VendorKind.Credit, "reportType,bureaus,decisionScore,tradelineCount")]
+    // Canonical shape the real adapters normalize into (M26 P2).
+    [InlineData(VendorKind.Credit, "reportType,externalId,bureaus")]
+    [InlineData(VendorKind.Avm, "reportType,externalId,value")]
     [InlineData(VendorKind.Voe, "verificationType,employerVerified,employmentStatus,tenureMonths")]
     [InlineData(VendorKind.Voi, "verificationType,incomeVerified,annualizedBaseIncome")]
     [InlineData(VendorKind.Flood, "certificationType,floodZone,sfha,insuranceRequired")]

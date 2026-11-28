@@ -41,6 +41,7 @@ public sealed class WorkflowPipeline(IApplicationRepository apps,
             Lola.Application.Vendors.VendorKind.Flood => "Flood",
             Lola.Application.Vendors.VendorKind.Fraud => "Fraud",
             Lola.Application.Vendors.VendorKind.Aus => "Aus",
+            Lola.Application.Vendors.VendorKind.Avm => "Avm",
             _ => throw Errors.DomainException.BadRequest(
                 $"unknown vendor kind '{kind}'")
         };

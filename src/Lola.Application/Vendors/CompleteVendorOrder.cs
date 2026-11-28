@@ -31,7 +31,10 @@ public enum VendorCompletion
 public sealed class CompleteVendorOrderHandler(
     IVendorOrderRepository repo, IFieldCipher cipher,
     ITenantAuditLog audit, Tasks.TaskEvaluator eval,
-    Aus.IAusResultsStore ausStore, IConditionRepository conditions)
+    Aus.IAusResultsStore ausStore, IConditionRepository conditions,
+    Credit.ICreditReportStore creditStore, Credit.IAvmResultsStore avmStore,
+    Applications.IApplicationRepository apps,
+    Pricing.IRateLockRepository locks)
 {
     public async Task<VendorCompletion> Handle(
         CompleteVendorOrderCommand cmd, CancellationToken ct)
@@ -78,10 +81,15 @@ public sealed class CompleteVendorOrderHandler(
         if (Tenancy.TenantContext.Current is { } scope)
             await eval.EvaluateApplicationAsync(
                 scope.TenantId, order.ApplicationId, ct);
+        var result = new VendorResult(cmd.Kind, cmd.Outcome,
+            cmd.FailureReason, cmd.Report);
         await Aus.AusCompletionHook.TryProcessAsync(cmd.Kind,
             order.ApplicationId, order.OrderId,
-            new VendorResult(cmd.Kind, cmd.Outcome, cmd.FailureReason,
-                cmd.Report), cmd.Actor, ausStore, conditions, ct);
+            result, cmd.Actor, ausStore, conditions, ct);
+        await Credit.CreditCompletionHook.TryProcessAsync(cmd.Kind,
+            order.ApplicationId, order.OrderId,
+            result, cmd.Actor, creditStore, avmStore, apps, audit,
+            locks, ct);
         return VendorCompletion.Applied;
     }
 }

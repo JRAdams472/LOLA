@@ -49,6 +49,11 @@ public static class VendorRequestMapper
                 "party[0].first_name", "party[0].last_name",
                 "party[0].ssn", "party[0].dob"
             ],
+            VendorKind.Avm =>
+            [
+                "subject_property.street", "subject_property.city",
+                "subject_property.state", "subject_property.zip"
+            ],
             VendorKind.Aus =>
             [
                 "party[0].first_name", "party[0].last_name",
@@ -98,6 +103,11 @@ public static class VendorRequestMapper
             VendorKind.Fraud => new FraudOrderRequest(
                 Field("party[0].first_name"), Field("party[0].last_name"),
                 Field("party[0].ssn"), Field("party[0].dob")),
+            VendorKind.Avm => new AvmOrderRequest(
+                Field("subject_property.street"),
+                Field("subject_property.city"),
+                Field("subject_property.state"),
+                Field("subject_property.zip")),
             VendorKind.Aus => Aus(app, Field),
             _ => throw DomainException.BadRequest(
                 $"unknown vendor kind '{kind}'")

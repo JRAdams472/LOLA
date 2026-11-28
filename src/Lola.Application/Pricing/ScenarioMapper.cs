@@ -24,6 +24,7 @@ public static class ScenarioMapper
         "subject_property.purchase_price",
         "declaration.first_time_buyer", "party[0].credit_score",
         "party[0].credit_model", "party[0].employment[0].self_employed",
+        "credit.lates_30", "credit.lates_60", "credit.lates_90",
     ];
 
     // Canonical path → egress member, with enum normalization into the
@@ -57,7 +58,10 @@ public static class ScenarioMapper
             CreditScore: Int(doc, $"{p}.credit_score"),
             CreditModel: MapEnum(Str(doc, $"{p}.credit_model"), CreditModelMap),
             FirstTimeBuyer: Bool(doc, "declaration.first_time_buyer"),
-            SelfEmployed: Bool(doc, $"{p}.employment[0].self_employed"));
+            SelfEmployed: Bool(doc, $"{p}.employment[0].self_employed"),
+            Lates30: Int(doc, "credit.lates_30"),
+            Lates60: Int(doc, "credit.lates_60"),
+            Lates90: Int(doc, "credit.lates_90"));
 
         return new PricingScenario(
             loan, property, borrower,

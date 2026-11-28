@@ -67,6 +67,14 @@ public sealed class VendorOutboxProcessor(
             .GetRequiredService<Lola.Application.Aus.IAusResultsStore>();
         var conditions = scope.ServiceProvider
             .GetRequiredService<Lola.Application.Events.IConditionRepository>();
+        var creditStore = scope.ServiceProvider
+            .GetRequiredService<Lola.Application.Credit.ICreditReportStore>();
+        var avmStore = scope.ServiceProvider
+            .GetRequiredService<Lola.Application.Credit.IAvmResultsStore>();
+        var apps = scope.ServiceProvider
+            .GetRequiredService<Lola.Application.Applications.IApplicationRepository>();
+        var locks = scope.ServiceProvider
+            .GetRequiredService<Lola.Application.Pricing.IRateLockRepository>();
         var processed = 0;
         // TenantContext scopes the file; CipherContext scopes the
         // transit key — the drain decrypts request_json and encrypts
@@ -80,7 +88,8 @@ public sealed class VendorOutboxProcessor(
             ct.ThrowIfCancellationRequested();
             await Task.WhenAll(rows.Select(row => ProcessRowAsync(
                 repo, adapter, creds, cipher, audit, ausStore,
-                conditions, row, ct)));
+                conditions, creditStore, avmStore, apps, locks,
+                row, ct)));
             processed += rows.Count;
         }
         return processed;
@@ -92,6 +101,10 @@ public sealed class VendorOutboxProcessor(
         Lola.Application.Audit.ITenantAuditLog audit,
         Lola.Application.Aus.IAusResultsStore ausStore,
         Lola.Application.Events.IConditionRepository conditions,
+        Lola.Application.Credit.ICreditReportStore creditStore,
+        Lola.Application.Credit.IAvmResultsStore avmStore,
+        Lola.Application.Applications.IApplicationRepository apps,
+        Lola.Application.Pricing.IRateLockRepository locks,
         VendorOutboxRow row, CancellationToken ct)
     {
         var attempts = row.Attempts + 1;
@@ -104,7 +117,8 @@ public sealed class VendorOutboxProcessor(
             if (order.Status == "submitted")
             {
                 await PollRowAsync(repo, adapter, creds, cipher, audit,
-                    ausStore, conditions, row, order, attempts, ct);
+                    ausStore, conditions, creditStore, avmStore, apps,
+                    locks, row, order, attempts, ct);
                 return;
             }
             var kind = VendorGuards.Parse(order.Kind);
@@ -148,6 +162,10 @@ public sealed class VendorOutboxProcessor(
                     .TryProcessAsync(kind, order.ApplicationId,
                         row.OrderId, result, order.OrderedBy,
                         ausStore, conditions, ct);
+                await Lola.Application.Credit.CreditCompletionHook
+                    .TryProcessAsync(kind, order.ApplicationId,
+                        row.OrderId, result, order.OrderedBy,
+                        creditStore, avmStore, apps, audit, locks, ct);
             }
         }
         catch (VendorAdapterException ex)
@@ -190,6 +208,10 @@ public sealed class VendorOutboxProcessor(
         Lola.Application.Audit.ITenantAuditLog audit,
         Lola.Application.Aus.IAusResultsStore ausStore,
         Lola.Application.Events.IConditionRepository conditions,
+        Lola.Application.Credit.ICreditReportStore creditStore,
+        Lola.Application.Credit.IAvmResultsStore avmStore,
+        Lola.Application.Applications.IApplicationRepository apps,
+        Lola.Application.Pricing.IRateLockRepository locks,
         VendorOutboxRow row,
         VendorOrderRow order, long attempts, CancellationToken ct)
     {
@@ -213,6 +235,10 @@ public sealed class VendorOutboxProcessor(
                 .TryProcessAsync(kind, order.ApplicationId,
                     row.OrderId, result, order.OrderedBy,
                     ausStore, conditions, ct);
+            await Lola.Application.Credit.CreditCompletionHook
+                .TryProcessAsync(kind, order.ApplicationId,
+                    row.OrderId, result, order.OrderedBy,
+                    creditStore, avmStore, apps, audit, locks, ct);
             return;
         }
         if (attempts >= PollMaxAttempts)

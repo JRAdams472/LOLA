@@ -50,7 +50,8 @@ public enum VendorKind
     Voi,
     Flood,
     Fraud,
-    Aus
+    Aus,
+    Avm
 }
 
 /// Vendor-held credential material resolved from OpenBao KV at call
@@ -155,4 +156,17 @@ public sealed record AusOrderRequest(
     : VendorOrderRequest
 {
     public override VendorKind Kind => VendorKind.Aus;
+}
+
+/// AVM valuation — subject-property location only, exactly the flood
+/// class: no borrower identity ever leaves the system for a property
+/// valuation (invariant 2 minimum-fields).
+public sealed record AvmOrderRequest(
+    [property: PiiClass(PiiClass.Address)] string Street,
+    [property: PiiClass(PiiClass.Address)] string City,
+    [property: PiiClass(PiiClass.Address)] string State,
+    [property: PiiClass(PiiClass.Address)] string Zip)
+    : VendorOrderRequest
+{
+    public override VendorKind Kind => VendorKind.Avm;
 }

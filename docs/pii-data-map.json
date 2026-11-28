@@ -211,6 +211,30 @@
       "location": "tenant-payload"
     },
     {
+      "type": "Lola.Application.Vendors.AvmOrderRequest",
+      "member": "City",
+      "piiClass": "Address",
+      "location": "tenant-payload"
+    },
+    {
+      "type": "Lola.Application.Vendors.AvmOrderRequest",
+      "member": "State",
+      "piiClass": "Address",
+      "location": "tenant-payload"
+    },
+    {
+      "type": "Lola.Application.Vendors.AvmOrderRequest",
+      "member": "Street",
+      "piiClass": "Address",
+      "location": "tenant-payload"
+    },
+    {
+      "type": "Lola.Application.Vendors.AvmOrderRequest",
+      "member": "Zip",
+      "piiClass": "Address",
+      "location": "tenant-payload"
+    },
+    {
       "type": "Lola.Application.Vendors.CreditOrderRequest",
       "member": "City",
       "piiClass": "Address",
