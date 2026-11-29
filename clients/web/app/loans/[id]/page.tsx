@@ -554,7 +554,7 @@ export default function LoanWorkspacePage() {
                 avm={avm.data}
                 canAct={isStaff}
                 orderPending={orderCredit.isPending || orderAvm.isPending}
-                onOrderCredit={() => orderCredit.mutate()}
+                onOrderCredit={(pullType) => orderCredit.mutate(pullType)}
                 onOrderAvm={() => orderAvm.mutate()}
               />
             )}

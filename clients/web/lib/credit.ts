@@ -40,6 +40,7 @@ export interface CreditSummary {
   lates30: number;
   lates60: number;
   lates90: number;
+  pullType: string;
   createdUtc: string | null;
 }
 
@@ -50,6 +51,7 @@ export interface CreditReport {
     bureausCount: number;
     representativeScore: number | null;
     representativeModel: string | null;
+    pullType: string;
     createdUtc: string | null;
   }[];
   scores: BureauScore[];
@@ -91,11 +93,11 @@ export function useCredit(
           credit(tenantId: $t, appId: $id) {
             latest {
               reportId bureausCount representativeScore
-              representativeModel lates30 lates60 lates90 createdUtc
+              representativeModel lates30 lates60 lates90 pullType createdUtc
             }
             lineage {
               reportId bureausCount representativeScore
-              representativeModel createdUtc
+              representativeModel pullType createdUtc
             }
             scores { bureau score model }
             tradelines {
@@ -138,7 +140,8 @@ export function useAvm(
 export function useOrderCredit(tid: string | null | undefined, appId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => apiPost(`${APP(tid!, appId)}/credit/order`),
+    mutationFn: (pullType: "soft" | "hard") =>
+      apiPost(`${APP(tid!, appId)}/credit/order`, { pullType }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["credit", tid, appId] });
     },

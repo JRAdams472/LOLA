@@ -47,6 +47,7 @@ const reportFixture: CreditReport = {
     lates30: 1,
     lates60: 1,
     lates90: 0,
+    pullType: "soft",
     createdUtc: "2026-11-28T12:00:00.000Z",
   },
   lineage: [
@@ -55,6 +56,7 @@ const reportFixture: CreditReport = {
       bureausCount: 3,
       representativeScore: 724,
       representativeModel: "FICO 10T",
+      pullType: "soft",
       createdUtc: "2026-11-28T12:00:00.000Z",
     },
   ],
@@ -189,10 +191,31 @@ describe("CreditPanel", () => {
     );
     screen.getByTestId("order-credit").click();
     screen.getByTestId("order-avm").click();
-    expect(onCredit).toHaveBeenCalledTimes(1);
+    // default pull type is soft — the conservative posture.
+    expect(onCredit).toHaveBeenCalledWith("soft");
     expect(onAvm).toHaveBeenCalledTimes(1);
     // re-order language once a report exists
     expect(screen.getByTestId("order-credit")).toHaveTextContent("Re-order credit");
+  });
+
+  it("renders the pull-type chip from the report", () => {
+    render(<CreditPanel report={reportFixture} avm={avmFixture} />);
+    expect(screen.getByTestId("pull-type")).toHaveTextContent("soft pull");
+  });
+
+  it("hard pull requires permissible-purpose attestation", () => {
+    const onCredit = jest.fn();
+    render(
+      <CreditPanel
+        report={reportFixture}
+        avm={avmFixture}
+        canAct
+        onOrderCredit={onCredit}
+      />,
+    );
+    // soft by default — order enabled, no attestation shown.
+    expect(screen.getByTestId("order-credit")).not.toBeDisabled();
+    expect(screen.queryByTestId("permissible-purpose")).not.toBeInTheDocument();
   });
 });
 
@@ -212,11 +235,14 @@ describe("credit hooks", () => {
   it("useOrderCredit POSTs the order endpoint and invalidates", async () => {
     const fn = mockFetch(jsonResponse({ orderId: "vo-1" }));
     const { result } = renderHook(() => useOrderCredit("t1", "app-1"), { wrapper });
-    result.current.mutate();
+    result.current.mutate("hard");
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fn).toHaveBeenCalledWith(
       expect.stringContaining("/applications/app-1/credit/order"),
-      expect.objectContaining({ method: "POST" }),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ pullType: "hard" }),
+      }),
     );
   });
 

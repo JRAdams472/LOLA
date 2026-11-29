@@ -51,7 +51,7 @@ public sealed class VendorWebhookTests(LolaApiFactory factory)
             var json = VendorRequestMapper.RequestJson(
                 new CreditOrderRequest("Ada", "Testcase", "123456789",
                     "1985-04-12", "42 Main St", "Springfield", "IL",
-                    "62701"));
+                    "62701", "soft"));
             await repo.EnqueueAsync(new VendorOrderRow(
                 orderId, appId, "credit", "alt-stub", null,
                 "ordered", "vault:req", null, null, "officer-1",
@@ -194,7 +194,7 @@ public sealed class VendorWebhookTests(LolaApiFactory factory)
             var json = VendorRequestMapper.RequestJson(
                 new CreditOrderRequest("Ada", "Testcase", "123456789",
                     "1985-04-12", "42 Main St", "Springfield", "IL",
-                    "62701"));
+                    "62701", "soft"));
             var twinId = $"ord-{Guid.NewGuid():N}";
             var twinApp = $"app-hook-twin-{Guid.NewGuid():N}"[..24];
             await repo.EnqueueAsync(new VendorOrderRow(

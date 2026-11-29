@@ -85,6 +85,10 @@ public sealed class CreditBureauAdapter(HttpClient http, string baseUrl)
 
         var externalId = $"cb-{Guid.NewGuid():N}"[..32];
         var report = NormalizeReport(files, externalId, body);
+        // MPE-324: the normalized report states the product pulled —
+        // completion persists it on the row without re-reading the
+        // encrypted request payload.
+        report["pullType"] = credit.PullType;
         _completed[externalId] = new VendorResult(VendorKind.Credit,
             "completed", null, report);
         return new VendorReceipt(externalId,

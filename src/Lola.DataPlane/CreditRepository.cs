@@ -20,7 +20,7 @@ public sealed class CreditRepository(TenantConnectionFactory factory)
         int? representativeScore, string? representativeModel,
         int lates30, int lates60, int lates90,
         string mergedJson, string? rawJson, string reportHash,
-        string actor, CancellationToken ct)
+        string pullType, string actor, CancellationToken ct)
     {
         var id = $"cr-{Guid.NewGuid():N}";
         var created = Now();
@@ -33,7 +33,7 @@ public sealed class CreditRepository(TenantConnectionFactory factory)
                  score_model_experian,
                  representative_score, representative_model,
                  lates_30, lates_60, lates_90,
-                 merged_json, raw_json, report_hash,
+                 merged_json, raw_json, report_hash, pull_type,
                  created_utc, created_by)
             VALUES (@id, @appId, @orderId, @bureausCount,
                     @scoreEquifax, @scoreTransunion, @scoreExperian,
@@ -41,6 +41,7 @@ public sealed class CreditRepository(TenantConnectionFactory factory)
                     @representativeScore, @representativeModel,
                     @lates30, @lates60, @lates90,
                     @mergedJson, @rawJson, @reportHash,
+                    @pullType,
                     @created, @actor)
             """,
             new
@@ -63,12 +64,13 @@ public sealed class CreditRepository(TenantConnectionFactory factory)
                 mergedJson,
                 rawJson,
                 reportHash,
+                pullType,
                 created,
                 actor
             }, ct);
         return new CreditReportRow(id, appId, orderId, bureausCount,
             representativeScore, representativeModel, lates30, lates60,
-            lates90, created, actor);
+            lates90, pullType, created, actor);
     }
 
     public async Task<IReadOnlyList<CreditReportRow>> ListReportsAsync(
@@ -81,7 +83,7 @@ public sealed class CreditRepository(TenantConnectionFactory factory)
                    representative_score AS RepresentativeScore,
                    representative_model AS RepresentativeModel,
                    lates_30 AS Lates30, lates_60 AS Lates60,
-                   lates_90 AS Lates90,
+                   lates_90 AS Lates90, pull_type AS PullType,
                    created_utc AS CreatedUtc, created_by AS CreatedBy
             FROM credit_reports
             WHERE application_id=@appId
@@ -92,7 +94,7 @@ public sealed class CreditRepository(TenantConnectionFactory factory)
             r.ApplicationId, r.OrderId, (int)r.BureausCount,
             r.RepresentativeScore is null ? null : (int)r.RepresentativeScore,
             r.RepresentativeModel, (int)r.Lates30, (int)r.Lates60,
-            (int)r.Lates90, r.CreatedUtc, r.CreatedBy)).ToList();
+            (int)r.Lates90, r.PullType, r.CreatedUtc, r.CreatedBy)).ToList();
     }
 
     public async Task<AvmResultRow> AddResultAsync(string appId,
@@ -173,7 +175,7 @@ public sealed class CreditRepository(TenantConnectionFactory factory)
         string ReportId, string ApplicationId, string? OrderId,
         long BureausCount, long? RepresentativeScore,
         string? RepresentativeModel, long Lates30, long Lates60,
-        long Lates90, string CreatedUtc, string CreatedBy);
+        long Lates90, string PullType, string CreatedUtc, string CreatedBy);
 
     private sealed record AvmRecord(
         string ResultId, string ApplicationId, string? OrderId,

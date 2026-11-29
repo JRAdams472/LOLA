@@ -15,7 +15,9 @@ public static class VendorEgress
             [VendorKind.Credit] = new HashSet<string>(StringComparer.Ordinal)
             {
                 "FirstName", "LastName", "Ssn", "Dob",
-                "Street", "City", "State", "Zip"
+                "Street", "City", "State", "Zip",
+                // MPE-324: order-time product selection — not identity.
+                "PullType"
             },
             [VendorKind.Voe] = new HashSet<string>(StringComparer.Ordinal)
             {

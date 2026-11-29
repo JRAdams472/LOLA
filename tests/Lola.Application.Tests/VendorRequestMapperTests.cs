@@ -93,4 +93,31 @@ public sealed class VendorRequestMapperTests
             "t1", "app-2", VendorKind.Fraud, json);
         other.ShouldNotBe(h1);
     }
+
+    [Fact]
+    public void Pull_type_is_payload_data_soft_and_hard_never_dedupe()
+    {
+        // MPE-324 acceptance: ordering hard after soft on an UNCHANGED
+        // file must not dedupe — the pull type is inside the hashed
+        // payload, so the idempotency design handles it for free.
+        var app = App();
+        var soft = VendorRequestMapper.RequestJson(
+            VendorRequestMapper.Map(VendorKind.Credit, app, "soft"));
+        var hard = VendorRequestMapper.RequestJson(
+            VendorRequestMapper.Map(VendorKind.Credit, app, "hard"));
+        soft.ShouldNotBe(hard);
+        var softHash = VendorRequestMapper.RequestHash(
+            "t1", "app-1", VendorKind.Credit, soft);
+        var hardHash = VendorRequestMapper.RequestHash(
+            "t1", "app-1", VendorKind.Credit, hard);
+        hardHash.ShouldNotBe(softHash);
+        // …while the same pull type on the same file still dedupes.
+        var softAgain = VendorRequestMapper.RequestHash(
+            "t1", "app-1", VendorKind.Credit, soft);
+        softAgain.ShouldBe(softHash);
+        // Absent pull type defaults soft — never silently hard.
+        var defaulted = VendorRequestMapper.RequestJson(
+            VendorRequestMapper.Map(VendorKind.Credit, app));
+        defaulted.ShouldBe(soft);
+    }
 }
