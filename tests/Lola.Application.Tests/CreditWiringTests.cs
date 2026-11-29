@@ -23,17 +23,20 @@ public sealed class CreditWiringTests
         public List<CreditReportRow> Rows { get; } = [];
         public string? LastMergedJson { get; private set; }
 
+        public string? LastPullType { get; private set; }
+
         public Task<CreditReportRow> AddReportAsync(string appId,
             string? orderId, int bureausCount, int? eq, int? tu, int? xp,
             string? meq, string? mtu, string? mxp, int? repScore,
             string? repModel, int l30, int l60, int l90,
             string mergedJson, string? rawJson, string hash,
-            string actor, CancellationToken ct)
+            string pullType, string actor, CancellationToken ct)
         {
             LastMergedJson = mergedJson;
+            LastPullType = pullType;
             var row = new CreditReportRow($"cr-{Rows.Count + 1}", appId,
                 orderId, bureausCount, repScore, repModel, l30, l60, l90,
-                $"2026-01-01T00:00:{Rows.Count:00}.000Z", actor);
+                pullType, $"2026-01-01T00:00:{Rows.Count:00}.000Z", actor);
             Rows.Add(row);
             return Task.FromResult(row);
         }
@@ -202,6 +205,7 @@ public sealed class CreditWiringTests
         => new()
         {
             ["reportType"] = "tri-merge",
+            ["pullType"] = "soft",
             ["externalId"] = "cb-test",
             ["bureaus"] = new JsonArray(
                 Bureau("equifax", 724, "FICO 10T",
@@ -276,7 +280,10 @@ public sealed class CreditWiringTests
             CancellationToken.None);
 
         reportId.ShouldBe("cr-1");
+        // MPE-324: the pull type the vendor reported persists on the row.
+        store.LastPullType.ShouldBe("soft");
         var row = store.Rows.Single();
+        row.PullType.ShouldBe("soft");
         row.BureausCount.ShouldBe(3);
         // Mid-of-three: 718/724/731 → 724 with the chosen file's model.
         row.RepresentativeScore.ShouldBe(724);

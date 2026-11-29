@@ -470,10 +470,12 @@ public static class ApplicationEndpoints
         // (handlers re-check scope).
         group.MapPost("/{appId}/credit/order", async (string id,
                 string appId, ClaimsPrincipal user,
+                CreditOrderBody? body,
                 IMessageBus bus, CancellationToken ct) => await
             Guarded(id, async () => await bus.InvokeAsync<Lola.Application.Vendors.VendorOrderAccepted>(
                 new Lola.Application.Vendors.PlaceVendorOrderCommand(id, appId,
-                    Actor(user), LolaPolicies.ScopeFor(user), "credit"), ct)));
+                    Actor(user), LolaPolicies.ScopeFor(user), "credit",
+                    body?.PullType), ct)));
 
         group.MapGet("/{appId}/credit", async (string id,
                 string appId, ClaimsPrincipal user, IMessageBus bus,
@@ -624,4 +626,9 @@ public static class ApplicationEndpoints
     public sealed record ServicingTransferRequest(
         string TransferEffective, string TransferorLabel,
         string TransfereeLabel);
+    /// Optional body for credit orders (MPE-324) — absent means soft,
+    /// the conservative default; hard creates an inquiry on the
+    /// borrower's file and is the officer's explicit choice.
+    public sealed record CreditOrderBody(string? PullType);
+
 }

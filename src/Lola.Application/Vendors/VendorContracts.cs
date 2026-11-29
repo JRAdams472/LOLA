@@ -92,7 +92,13 @@ public sealed record CreditOrderRequest(
     [property: PiiClass(PiiClass.Address)] string Street,
     [property: PiiClass(PiiClass.Address)] string City,
     [property: PiiClass(PiiClass.Address)] string State,
-    [property: PiiClass(PiiClass.Address)] string Zip)
+    [property: PiiClass(PiiClass.Address)] string Zip,
+    // M26 gap (MPE-324): soft|hard — order-time product selection,
+    // NOT identity data: a soft pull is the prequalification-stage
+    // product that creates no inquiry on the borrower's file; hard
+    // requires FCRA permissible purpose. CRA resellers (Xactus) key
+    // product selection off exactly this distinction.
+    string PullType)
     : VendorOrderRequest
 {
     public override VendorKind Kind => VendorKind.Credit;

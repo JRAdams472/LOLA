@@ -104,10 +104,10 @@ public static class GetApplicationCreditHandler
                 latest.ReportId, latest.BureausCount,
                 latest.RepresentativeScore, latest.RepresentativeModel,
                 latest.Lates30, latest.Lates60, latest.Lates90,
-                latest.CreatedUtc),
+                latest.PullType, latest.CreatedUtc),
             rows.Select(r => new CreditLineageEntry(r.ReportId,
                 r.BureausCount, r.RepresentativeScore,
-                r.RepresentativeModel, r.CreatedUtc)).ToList(),
+                r.RepresentativeModel, r.PullType, r.CreatedUtc)).ToList(),
             scores, tradelines);
     }
 }
@@ -129,8 +129,8 @@ public sealed record CreditReportDto(
 public sealed record CreditSummary(
     string ReportId, int BureausCount, int? RepresentativeScore,
     string? RepresentativeModel, int Lates30, int Lates60, int Lates90,
-    string CreatedUtc);
+    string PullType, string CreatedUtc);
 
 public sealed record CreditLineageEntry(
     string ReportId, int BureausCount, int? RepresentativeScore,
-    string? RepresentativeModel, string CreatedUtc);
+    string? RepresentativeModel, string PullType, string CreatedUtc);

@@ -11,7 +11,7 @@ public interface ICreditReportStore
         string? modelExperian, int? representativeScore,
         string? representativeModel, int lates30, int lates60, int lates90,
         string mergedJson, string? rawJson, string reportHash,
-        string actor, CancellationToken ct);
+        string pullType, string actor, CancellationToken ct);
 
     Task<IReadOnlyList<CreditReportRow>> ListReportsAsync(string appId,
         CancellationToken ct);
@@ -37,7 +37,7 @@ public sealed record CreditReportRow(
     string ReportId, string ApplicationId, string? OrderId,
     int BureausCount, int? RepresentativeScore,
     string? RepresentativeModel, int Lates30, int Lates60, int Lates90,
-    string CreatedUtc, string CreatedBy);
+    string PullType, string CreatedUtc, string CreatedBy);
 
 public sealed record AvmResultRow(
     string ResultId, string ApplicationId, string? OrderId,

@@ -13,7 +13,7 @@ namespace Lola.Application.Vendors;
 /// of the same kind+payload dedupe on `request_hash`.
 public sealed record PlaceVendorOrderCommand(
     string TenantId, string AppId, string ActorId, ActorScope Scope,
-    string Kind);
+    string Kind, string? PullType = null);
 
 public sealed record VendorOrderAccepted(
     string OrderId, string Kind, bool Deduplicated);
@@ -37,7 +37,12 @@ public static class PlaceVendorOrderHandler
             throw DomainException.BadRequest(
                 $"configured adapter '{adapter.Adapter}' does not " +
                 $"handle '{c.Kind}' orders");
-        var request = VendorRequestMapper.Map(kind, app);
+        // MPE-324: pull type validated here, never silently coerced —
+        // unknown values reject rather than defaulting to hard.
+        if (c.PullType is not null && c.PullType is not "soft" and not "hard")
+            throw DomainException.BadRequest(
+                $"pull type '{c.PullType}' is not one of: soft, hard");
+        var request = VendorRequestMapper.Map(kind, app, c.PullType);
         var requestJson = VendorRequestMapper.RequestJson(request);
         var order = new VendorOrderRow(
             $"vo-{Guid.NewGuid():N}", c.AppId, VendorGuards.Token(kind),

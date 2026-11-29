@@ -14,7 +14,7 @@ public sealed class StubVendorAdapterTests
 
     private static CreditOrderRequest Credit() => new(
         "Marina", "Sample", "000-12-3456", "1990-04-01",
-        "1 Main St", "Austin", "TX", "78701");
+        "1 Main St", "Austin", "TX", "78701", "soft");
 
     [Fact]
     public void Covers_all_seven_kinds()

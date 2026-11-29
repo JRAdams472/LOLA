@@ -1,6 +1,12 @@
+import { useState } from "react";
+
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import MenuItem from "@mui/material/MenuItem";
+import Select from "@mui/material/Select";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 
@@ -102,9 +108,18 @@ export default function CreditPanel({
   avm: AvmReport | null | undefined;
   canAct?: boolean;
   orderPending?: boolean;
-  onOrderCredit?: () => void;
+  onOrderCredit?: (pullType: "soft" | "hard") => void;
   onOrderAvm?: () => void;
 }) {
+  // MPE-324: explicit pull-type choice. Soft is the default — the
+  // conservative posture. Hard creates an inquiry on the borrower's
+  // file, so it stays inert until the officer certifies permissible
+  // purpose; the attestation is client-side UX, the type itself is
+  // server-validated.
+  const [pullType, setPullType] = useState<"soft" | "hard">("soft");
+  const [attested, setAttested] = useState(false);
+  const orderBlocked =
+    orderPending || (pullType === "hard" && !attested);
   const latest = report?.latest ?? null;
   const scores = report?.scores ?? [];
   const tradelines = report?.tradelines ?? [];
@@ -130,19 +145,63 @@ export default function CreditPanel({
             data-testid="rep-score"
           />
         )}
-        {canAct && (
-          <Button
+        {latest && (
+          <Chip
             size="small"
+            color={latest.pullType === "hard" ? "warning" : "success"}
             variant="outlined"
-            disabled={orderPending}
-            onClick={onOrderCredit}
-            data-testid="order-credit"
-            sx={{ ml: "auto" }}
-          >
-            {latest ? "Re-order credit" : "Order credit"}
-          </Button>
+            label={`${latest.pullType} pull`}
+            data-testid="pull-type"
+          />
+        )}
+        {canAct && (
+          <Box sx={{ ml: "auto", display: "flex", alignItems: "center", gap: 1 }}>
+            <Select
+              size="small"
+              value={pullType}
+              onChange={(e) => {
+                setPullType(e.target.value as "soft" | "hard");
+                setAttested(false);
+              }}
+              data-testid="pull-type-select"
+              sx={{ height: 32 }}
+            >
+              <MenuItem value="soft">soft pull</MenuItem>
+              <MenuItem value="hard">hard pull</MenuItem>
+            </Select>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={orderBlocked}
+              onClick={() => onOrderCredit?.(pullType)}
+              data-testid="order-credit"
+            >
+              {latest ? "Re-order credit" : "Order credit"}
+            </Button>
+          </Box>
         )}
       </Box>
+
+      {canAct && pullType === "hard" && (
+        <FormControlLabel
+          control={
+            <Checkbox
+              size="small"
+              checked={attested}
+              onChange={(e) => setAttested(e.target.checked)}
+              data-testid="permissible-purpose"
+            />
+          }
+          label={
+            <Typography variant="caption">
+              I certify permissible purpose for this credit inquiry
+              under FCRA — a hard pull creates an inquiry on the
+              borrower&apos;s file.
+            </Typography>
+          }
+          sx={{ display: "flex", mb: 1 }}
+        />
+      )}
 
       {!latest && (
         <Typography variant="body2" color="text.secondary" data-testid="credit-empty">

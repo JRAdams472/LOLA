@@ -82,7 +82,13 @@ public static class ProcessCreditCompletion
             Model("experian"), merged.RepresentativeScore,
             merged.RepresentativeModel, merged.Lates30, merged.Lates60,
             merged.Lates90, mergedJson, report.ToJsonString(),
-            reportHash, actor, ct);
+            reportHash,
+            // MPE-324: the normalized report states what product was
+            // pulled — adapters stamp it at the boundary (real vendor
+            // reports carry inquiry/product metadata). Absent means
+            // the vendor didn't say, honestly 'unknown'.
+            report["pullType"]?.GetValue<string>() ?? "unknown",
+            actor, ct);
 
         // —— liability reconciliation into the doc ————————————————
         var app = await apps.GetAsync(appId, ct);

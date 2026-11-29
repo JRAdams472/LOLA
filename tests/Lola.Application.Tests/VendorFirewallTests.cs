@@ -35,7 +35,9 @@ public sealed class VendorFirewallTests
     // version markers that carry no personal data.
     private static readonly HashSet<string> NonPiiRequestMembers =
     [
-        "AusOrderRequest.ApplicationId", "AusOrderRequest.Version"
+        "AusOrderRequest.ApplicationId", "AusOrderRequest.Version",
+        // MPE-324: order-time product selection — no personal data.
+        "CreditOrderRequest.PullType"
     ];
 
     private static IEnumerable<Type> VendorTypes()

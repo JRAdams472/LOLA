@@ -112,6 +112,17 @@ test("order → merged report renders → AVM lands in the doc → lineage grows
   const dedupeBody = await dedupe.json();
   expect(dedupeBody.deduplicated).toBe(true);
 
+  // —— MPE-324: but ordering HARD after soft on the same unchanged
+  // file must NOT dedupe — the pull type is payload data, so the
+  // idempotency hash differs.
+  const hardOrder = await page.request.post(
+    `/bff/api/tenants/demo/applications/${id}/credit/order`,
+    { data: { pullType: "hard" } },
+  );
+  expect(hardOrder.ok()).toBeTruthy();
+  const hardBody = await hardOrder.json();
+  expect(hardBody.deduplicated).toBe(false);
+
   // —— Re-order after a data change — a genuinely new order: the
   // payload hash differs, so append-only lineage grows, never
   // overwrites. The order AFFORDANCE is already proven above; this
@@ -138,5 +149,5 @@ test("order → merged report renders → AVM lands in the doc → lineage grows
       },
       { timeout: 20000 },
     )
-    .toBeGreaterThanOrEqual(2);
+    .toBeGreaterThanOrEqual(3);
 });

@@ -46,12 +46,12 @@ public sealed class CreditRepositoryTests(OpenBaoFixture fixture)
         using var _ = TenantContext.Use(TenantScope.From(rec));
         var first = await repo.AddReportAsync("app-1", "vo-1", 3,
             724, 731, 718, "FICO 10T", "VantageScore 4.0", "FICO 10T",
-            724, "FICO 10T", 1, 2, 0, "{}", "<xml/>", "h1",
+            724, "FICO 10T", 1, 2, 0, "{}", "<xml/>", "h1", "soft",
             "system:vendor-completion", default);
         await Task.Delay(5);
         var second = await repo.AddReportAsync("app-1", "vo-2", 2,
             null, 731, 718, null, "VantageScore 4.0", "FICO 10T",
-            731, "VantageScore 4.0", 0, 1, 1, "{}", null, "h2",
+            731, "VantageScore 4.0", 0, 1, 1, "{}", null, "h2", "hard",
             "system:vendor-completion", default);
 
         var rows = await repo.ListReportsAsync("app-1", default);
@@ -63,6 +63,8 @@ public sealed class CreditRepositoryTests(OpenBaoFixture fixture)
         rows[0].Lates30.ShouldBe(0);
         rows[0].Lates60.ShouldBe(1);
         rows[0].Lates90.ShouldBe(1);
+        rows[0].PullType.ShouldBe("hard");
+        rows[1].PullType.ShouldBe("soft");
         rows[1].BureausCount.ShouldBe(3);
     }
 
@@ -73,10 +75,10 @@ public sealed class CreditRepositoryTests(OpenBaoFixture fixture)
         using var _ = TenantContext.Use(TenantScope.From(rec));
         await repo.AddReportAsync("app-1", null, 1, null, null, null,
             null, null, null, 700, "FICO 10T", 0, 0, 0, "{}", null,
-            "h", "sys", default);
+            "h", "soft", "sys", default);
         await repo.AddReportAsync("app-2", null, 1, null, null, null,
             null, null, null, 710, "FICO 10T", 0, 0, 0, "{}", null,
-            "h", "sys", default);
+            "h", "soft", "sys", default);
 
         (await repo.ListReportsAsync("app-1", default)).Count.ShouldBe(1);
         (await repo.ListReportsAsync("app-2", default)).Count.ShouldBe(1);

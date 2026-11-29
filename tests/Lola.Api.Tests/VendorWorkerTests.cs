@@ -111,7 +111,7 @@ public sealed class VendorWorkerTests
             new TenantScope("t1", "x.db", "k"));
         var request = new CreditOrderRequest(
             "Ada", "Testcase", "123456789", "1985-04-12",
-            "42 Main St", "Springfield", "IL", "62701");
+            "42 Main St", "Springfield", "IL", "62701", "soft");
         var json = VendorRequestMapper.RequestJson(request);
         var order = new VendorOrderRow(
             "ord-1", "app-1", "credit", "x", null, "ordered",
@@ -390,7 +390,7 @@ public sealed class VendorWorkerTests
             int? tu, int? xp, string? meq, string? mtu, string? mxp,
             int? repScore, string? repModel, int l30, int l60, int l90,
             string mergedJson, string? rawJson, string hash,
-            string actor, CancellationToken ct)
+            string pullType, string actor, CancellationToken ct)
             => throw new System.NotSupportedException(
                 "non-credit worker tests never store reports");
         public Task<IReadOnlyList<Lola.Application.Credit.CreditReportRow>>

@@ -70,7 +70,7 @@ public static class VendorRequestMapper
     /// non-empty value — a vendor order on an incomplete application
     /// would burn vendor quota and return a useless result.
     public static VendorOrderRequest Map(VendorKind kind,
-        ApplicationRecord app)
+        ApplicationRecord app, string? pullType = null)
     {
         var doc = app.Doc;
         string Field(string path) => doc.Get(path) is JsonValue v
@@ -79,13 +79,18 @@ public static class VendorRequestMapper
 
         var request = kind switch
         {
+            // Pull type is order-time data (not a doc field) — the
+            // caller validates soft|hard; default soft, the
+            // conservative posture: an accidental order never creates
+            // an inquiry on the borrower's file (MPE-324).
             VendorKind.Credit => (VendorOrderRequest)new CreditOrderRequest(
                 Field("party[0].first_name"), Field("party[0].last_name"),
                 Field("party[0].ssn"), Field("party[0].dob"),
                 Field("party[0].address[0].street"),
                 Field("party[0].address[0].city"),
                 Field("party[0].address[0].state"),
-                Field("party[0].address[0].zip")),
+                Field("party[0].address[0].zip"),
+                pullType ?? "soft"),
             VendorKind.Voe => new VoeOrderRequest(
                 Field("party[0].first_name"), Field("party[0].last_name"),
                 Field("party[0].ssn"),

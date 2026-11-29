@@ -48,7 +48,7 @@ public sealed class CreditAvmAdapterContractTests
 
     private static CreditOrderRequest CreditOrder() => new(
         "Test", "Fixture", "999-00-0001", "1900-01-01",
-        "0000 Synthetic Way", "Testville", "NV", "00000");
+        "0000 Synthetic Way", "Testville", "NV", "00000", "soft");
 
     // —— credit ——————————————————————————————————————————————————————
 

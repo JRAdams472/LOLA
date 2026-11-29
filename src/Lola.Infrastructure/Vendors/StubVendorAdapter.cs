@@ -45,6 +45,9 @@ public sealed class StubVendorAdapter : IVendorAdapter
         VendorKind.Avm
     };
 
+    private static readonly System.Collections.Concurrent
+        .ConcurrentDictionary<string, string> PullTypes = new();
+
     public Task<VendorReceipt> SubmitAsync(VendorOrderRequest order,
         VendorCredentials? creds, CancellationToken ct = default)
     {
@@ -56,6 +59,13 @@ public sealed class StubVendorAdapter : IVendorAdapter
         var receipt = new VendorReceipt(
             $"stub-{Token(order.Kind)}-{hash}",
             DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"));
+        // MPE-324: remember what product was ordered so the completed
+        // report can state it — exactly what real vendor responses do
+        // with inquiry/product metadata. The id hash already differs
+        // per pull type (pull type is payload data), so idempotency
+        // semantics stay correct without any special casing.
+        if (order is CreditOrderRequest credit)
+            PullTypes[receipt.ExternalId] = credit.PullType;
         if (_webhookUrl is not null)
             _ = FireWebhookAsync(order.Kind, receipt, creds);
         return Task.FromResult(receipt);
@@ -201,6 +211,8 @@ public sealed class StubVendorAdapter : IVendorAdapter
         {
             ["reportType"] = "tri-merge",
             ["externalId"] = externalId,
+            ["pullType"] = PullTypes.TryGetValue(externalId, out var pt)
+                ? pt : "soft",
             ["bureaus"] = new JsonArray(
                 CreditBureau("equifax", 724, "FICO 10T",
                     CreditTradeline("FIRST SYNTHETIC MORTGAGE", "****0456",
