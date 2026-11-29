@@ -15,6 +15,11 @@ public interface ICreditReportStore
 
     Task<IReadOnlyList<CreditReportRow>> ListReportsAsync(string appId,
         CancellationToken ct);
+
+    /// Latest report's merged JSON — staff posture rendering only;
+    /// never leaves the API boundary unauthenticated, never logged.
+    Task<string?> GetLatestMergedJsonAsync(string appId,
+        CancellationToken ct);
 }
 
 public interface IAvmResultsStore

@@ -132,6 +132,19 @@ public sealed class CreditRepository(TenantConnectionFactory factory)
             valuationDate, model, created, actor);
     }
 
+    public async Task<string?> GetLatestMergedJsonAsync(string appId,
+        CancellationToken ct)
+    {
+        var rows = await QueryAsync<string>(
+            """
+            SELECT merged_json FROM credit_reports
+            WHERE application_id=@appId
+            ORDER BY created_utc DESC LIMIT 1
+            """,
+            new { appId }, ct);
+        return rows.FirstOrDefault();
+    }
+
     public async Task<IReadOnlyList<AvmResultRow>> ListResultsAsync(
         string appId, CancellationToken ct)
     {

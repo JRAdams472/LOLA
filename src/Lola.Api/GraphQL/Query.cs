@@ -218,6 +218,28 @@ public class Query(IMessageBus bus)
                 tenantId, appId, actor, scope), ct);
     }
 
+    public Task<Lola.Application.Credit.CreditReportDto?> Credit(
+        string tenantId, string appId, IResolverContext context, CancellationToken ct)
+    {
+        var (actor, scope) = Actor(context);
+        if (scope != ActorScope.Staff)
+            return Task.FromResult<Lola.Application.Credit.CreditReportDto?>(null);
+        return bus.InvokeAsync<Lola.Application.Credit.CreditReportDto?>(
+            new Lola.Application.Credit.GetApplicationCreditQuery(
+                tenantId, appId, actor, scope), ct);
+    }
+
+    public Task<Lola.Application.Credit.AvmReportDto?> Avm(
+        string tenantId, string appId, IResolverContext context, CancellationToken ct)
+    {
+        var (actor, scope) = Actor(context);
+        if (scope != ActorScope.Staff)
+            return Task.FromResult<Lola.Application.Credit.AvmReportDto?>(null);
+        return bus.InvokeAsync<Lola.Application.Credit.AvmReportDto?>(
+            new Lola.Application.Credit.GetApplicationAvmQuery(
+                tenantId, appId, actor, scope), ct);
+    }
+
     public Task<IReadOnlyList<VaultDocDto>> Uploads(
         string tenantId, string appId, IResolverContext context, CancellationToken ct)
     {

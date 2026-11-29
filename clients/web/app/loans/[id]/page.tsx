@@ -36,10 +36,12 @@ import FieldInput from "@/components/FieldInput";
 import RevealDialog from "@/components/RevealDialog";
 import AtrQmPanel from "@/components/AtrQmPanel";
 import AusPanel from "@/components/AusPanel";
+import CreditPanel from "@/components/CreditPanel";
 import HmdaPanel from "@/components/HmdaPanel";
 import RespaPanel from "@/components/RespaPanel";
 import { useAtr, useEvaluateAtr } from "@/lib/atr";
 import { useAus, useSubmitAus } from "@/lib/aus";
+import { useAvm, useCredit, useOrderAvm, useOrderCredit } from "@/lib/credit";
 import { exportUrl, useAssembleLar, useFreezeSnapshot, useHmda } from "@/lib/hmda";
 import {
   useMarkNoticeReceived,
@@ -65,7 +67,7 @@ import {
 import { FIELD_MAP, fieldsFor, SECTIONS, type SectionId } from "@/lib/field-map";
 import { getPath, setPath, type Doc } from "@/lib/doc";
 
-type TabId = SectionId | "steps" | "audit" | "atr" | "respa" | "hmda" | "aus";
+type TabId = SectionId | "steps" | "audit" | "atr" | "respa" | "hmda" | "aus" | "credit";
 
 /// Loan workspace — tabbed catalog-driven 1003. The doc arrives masked
 /// per the caller's visibility (DocMasker); editable while `draft`, and
@@ -93,6 +95,10 @@ export default function LoanWorkspacePage() {
   const markNoticeReceived = useMarkNoticeReceived(tid, appId);
   const hmda = useHmda(tid, appId, isStaff && tab === "hmda");
   const aus = useAus(tid, appId, isStaff && tab === "aus");
+  const credit = useCredit(tid, appId, isStaff && tab === "credit");
+  const avm = useAvm(tid, appId, isStaff && tab === "credit");
+  const orderCredit = useOrderCredit(tid, appId);
+  const orderAvm = useOrderAvm(tid, appId);
   const submitAus = useSubmitAus(tid, appId);
   const assembleLar = useAssembleLar(tid, appId);
   const freezeSnapshot = useFreezeSnapshot(tid);
@@ -314,6 +320,7 @@ export default function LoanWorkspacePage() {
           {isStaff && <Tab value="respa" label="RESPA" />}
           {isStaff && <Tab value="hmda" label="HMDA" />}
           {isStaff && <Tab value="aus" label="AUS" />}
+          {isStaff && <Tab value="credit" label="Credit" />}
         </Tabs>
 
         {SECTIONS.map(
@@ -532,6 +539,23 @@ export default function LoanWorkspacePage() {
                 canAct={isStaff}
                 submitPending={submitAus.isPending}
                 onSubmit={(vendor) => submitAus.mutate(vendor)}
+              />
+            )}
+          </Box>
+        )}
+
+        {tab === "credit" && isStaff && (
+          <Box sx={{ p: 2 }}>
+            {credit.isLoading && <Skeleton variant="rectangular" height={120} />}
+            {credit.isError && <ErrorPanel title="Credit posture failed" error={credit.error} />}
+            {credit.isSuccess && (
+              <CreditPanel
+                report={credit.data}
+                avm={avm.data}
+                canAct={isStaff}
+                orderPending={orderCredit.isPending || orderAvm.isPending}
+                onOrderCredit={() => orderCredit.mutate()}
+                onOrderAvm={() => orderAvm.mutate()}
               />
             )}
           </Box>
