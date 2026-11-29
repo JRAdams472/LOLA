@@ -396,6 +396,9 @@ public sealed class VendorWorkerTests
         public Task<IReadOnlyList<Lola.Application.Credit.CreditReportRow>>
             ListReportsAsync(string appId, CancellationToken ct)
             => Task.FromResult<IReadOnlyList<Lola.Application.Credit.CreditReportRow>>([]);
+        public Task<string?> GetLatestMergedJsonAsync(string appId,
+            CancellationToken ct)
+            => Task.FromResult<string?>(null);
     }
 
     private sealed class NoopAvmResultsStore
@@ -446,6 +449,22 @@ public sealed class VendorWorkerTests
         public Task InsertAsync(Lola.Application.Pricing.RateLockRecord row, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<IReadOnlyList<Lola.Application.Pricing.RateLockRecord>> ListAsync(string appId, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task UnlockAsync(string lockId, string reason, string unlockedBy, string unlockedUtc, CancellationToken ct = default) => throw new System.NotSupportedException();
+    }
+
+    [Fact]
+    public void Every_vendor_kind_maps_a_concrete_request_type()
+    {
+        // The M26 P3 e2e catch: VendorKind.Avm fell through to the
+        // abstract base and the outbox died at drain time. Pin the
+        // mapping — a new kind without a mapping fails here, not in
+        // production.
+        foreach (var kind in Enum.GetValues<VendorKind>())
+        {
+            var mapped = Lola.Api.Vendors.VendorOutboxProcessor
+                .RequestType(kind);
+            mapped.IsAbstract.ShouldBeFalse(
+                $"{kind} has no concrete request-type mapping");
+        }
     }
 
 }

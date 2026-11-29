@@ -43,6 +43,10 @@ public sealed class CreditWiringTests
             => Task.FromResult<IReadOnlyList<CreditReportRow>>(
                 Rows.Where(r => r.ApplicationId == appId)
                     .OrderByDescending(r => r.CreatedUtc).ToList());
+
+        public Task<string?> GetLatestMergedJsonAsync(string appId,
+            CancellationToken ct)
+            => Task.FromResult(Rows.Count > 0 ? LastMergedJson : null);
     }
 
     private sealed class FakeAvmStore : IAvmResultsStore

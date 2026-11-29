@@ -267,7 +267,11 @@ public sealed class VendorOutboxProcessor(
                 error, ct);
     }
 
-    private static Type RequestType(VendorKind kind) => kind switch
+    // internal for the mapping-completeness test — every concrete
+    // order type must map here or the outbox dies at drain time
+    // exactly like M26 P3's Avm miss. The reflection firewall guards
+    // allowlist shape; this guard pins the runtime deserialization.
+    internal static Type RequestType(VendorKind kind) => kind switch
     {
         VendorKind.Credit => typeof(CreditOrderRequest),
         VendorKind.Voe => typeof(VoeOrderRequest),
@@ -275,6 +279,7 @@ public sealed class VendorOutboxProcessor(
         VendorKind.Flood => typeof(FloodOrderRequest),
         VendorKind.Fraud => typeof(FraudOrderRequest),
         VendorKind.Aus => typeof(AusOrderRequest),
+        VendorKind.Avm => typeof(AvmOrderRequest),
         _ => typeof(VendorOrderRequest)
     };
 
