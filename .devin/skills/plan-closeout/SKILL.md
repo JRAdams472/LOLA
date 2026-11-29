@@ -33,3 +33,14 @@ After the final phase of a plan merges, before starting the next:
    issues** beyond the plan's accepted `wontfix` list — a finding
    introduced by the plan's own code is a regression, not backlog.
    Record the final open-issue count in the close-out proof.
+10. **Docker prune (required):** reclaim what the plan's build cycles
+    accumulated — branch rebuilds write GBs of cache per milestone, and
+    an unpruned store crashes Docker Desktop when the VHDX grows into
+    the host-disk wall (M25–M26 incident: 55 GB of build cache, five
+    mid-verification crashes). Run:
+    `docker container prune -f && docker image prune -f &&
+    docker builder prune -f && docker volume prune -f` — running
+    containers and in-use images are untouched. Record the reclaimed
+    total in the close-out proof. If `docker system df` still shows
+    tens of GB of inactive images afterward, flag it to the user
+    rather than pruning tagged-but-unused images unilaterally.
