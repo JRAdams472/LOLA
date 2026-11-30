@@ -224,11 +224,14 @@ public sealed class FeeRepository(TenantConnectionFactory factory)
                 row.SelectedFromList), row.ApplicationId,
             row.Variant);
     }
+    // Constructor parameter order must match the SELECT column order —
+    // Dapper materializes positional record constructors by position,
+    // not by member name.
     private sealed record ItemJoin(
         string ItemId, string EvalId, string FeeCode, string? Label,
         string Section, double Base, string AdjustmentsJson,
-        double Total, string? CreatedUtc, string ApplicationId,
-        string Variant, string? PaidTo, long? SelectedFromList);
+        double Total, string? CreatedUtc, string? PaidTo,
+        long? SelectedFromList, string ApplicationId, string Variant);
 
     public async Task<IReadOnlyList<FeeItemRecord>> ListItemsAsync(
         string evalId, CancellationToken ct = default)
