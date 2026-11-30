@@ -62,7 +62,11 @@ async function main() {
 
   // ── audited PII reveal (reason required → unmasked + banner) ──────
   await page.getByLabel("reveal").first().click();
-  await page.getByLabel(/Reason \(required\)/).fill("borrower SSN verification for LE");
+  // MPE-274 changed the reason from free text to a validated-code
+  // select (free-text reasons were a PII injection channel). MUI
+  // renders the select as a combobox, not an input.
+  await page.getByLabel(/Reason \(required\)/).click();
+  await page.getByRole("option", { name: /Borrower request/ }).click();
   await page.getByRole("button", { name: "Reveal" }).click();
   await page.getByRole("dialog").waitFor({ state: "detached" });
   await page.getByText(/Unmasked PII visible/).first().waitFor();
@@ -102,7 +106,7 @@ async function main() {
   await page.goto(`${WEB}/loans/${heroId}`);
   await page.getByRole("tab", { name: "Steps" }).click();
   await page.getByRole("row", { name: /^credit\b/ }).waitFor();
-  await page.getByText("score 744 · 3 bureaus").waitFor();
+  await page.getByText("score 724 · 3 bureaus").first().waitFor();
   await page.getByText("vendor order completed").first().waitFor();
   await shot(page, "officer-steps-vendor");
 

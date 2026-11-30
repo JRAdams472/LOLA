@@ -328,9 +328,24 @@ expiration date, and lender identity. Partner triggers are attributed as
 hash-chained loan-event spine; unlinking closes access immediately. See
 [`docs/m19-plan.md`](docs/m19-plan.md).
 
+Phase-2 hardening, UAT & close-out (M20) — the M15–M19 operating layer
+has its own verification gate. [`docs/threat-model.md`](docs/threat-model.md)
+carries a Phase-2 STRIDE delta for the mutation event log, PII-free task
+queue, validation-webhook ingress, document classifier boundary, and TPO
+external roles, with the residual register reconciled against current
+tickets. Backup/restore, retention, crypto-shred, and OpenBao seal/unseal
+drills were re-run on a tenant carrying the Phase-2 tables;
+[`docs/uat-matrix.md`](docs/uat-matrix.md) now extends row-by-row live
+evidence through M19, including the extended Seq/Jaeger/log PII audit and
+the partner-role deny matrix. The close-out gate links the deferred
+production ML classifier, cross-lender TPO federation, e-signature, and
+drill/UAT follow-up tickets. See [`docs/m20-plan.md`](docs/m20-plan.md).
+
 Ops docs: [`docs/openbao-runbook.md`](docs/openbao-runbook.md) ·
 [`docs/identity-runbook.md`](docs/identity-runbook.md) ·
 [`docs/data-plane-runbook.md`](docs/data-plane-runbook.md) ·
+[`docs/control-plane-encryption-runbook.md`](docs/control-plane-encryption-runbook.md) ·
+[`docs/deployment-runbook.md`](docs/deployment-runbook.md) ·
 [`docs/threat-model.md`](docs/threat-model.md) ·
 [`docs/uat-matrix.md`](docs/uat-matrix.md) ·
 [`docs/vendor-feedback-contract.md`](docs/vendor-feedback-contract.md)
