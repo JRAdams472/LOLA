@@ -263,7 +263,7 @@ exercised, and inspected directly in the tenant/control-plane databases.
 |---|---|---|---|
 | Open blocking condition produces a queue task visible to staff with matching skill tags | seeded open blocking manual condition produced `condition_blocking`; task row carried `processing` skill | ✅ | `L-seed` task kinds/titles; `T:TaskEndpointTests.Open_blocking_condition_surfaces_in_queue` |
 | Claim/complete transitions are audited; completed tasks leave the queue | live claim → complete on the validation-exception task; task absent from queue readback | ✅ | `L-sweep`; `T:TaskEndpointTests.Claim_complete_arc_is_audited_and_leaves_queue` |
-| Officer UI shows the single highest-priority task first; “do next” navigates to the work item | officer Queue page opened against `uat22`; top card/list order and navigation exercised | ✅ | `UI-queue`; `E:web queue surface` |
+| Officer UI shows the single highest-priority task first; “do next” navigates to the work item | officer Queue page opened against `uat22`; top card/list order and navigation exercised | ✅ | `UI-queue` browser evidence |
 | Zero PII in control-plane `tasks` — verified by row inspection + PII-scan test | direct control-plane row inspection: 11 rows, generated titles only, zero synthetic-PII marker hits | ✅ + 🧪 | `DB-scan`; `T:TaskFirewallTests.Task_types_carry_no_pii_members` |
 
 ### MPE-253 — Phase 1: tasks schema + domain + port
