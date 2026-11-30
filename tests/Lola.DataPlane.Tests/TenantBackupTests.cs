@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Dapper;
+using Lola.Application.Errors;
 using Lola.Application.Identity;
 using Lola.Application.Security;
 using Lola.Application.Tenancy;
@@ -170,9 +171,10 @@ public sealed class TenantBackupTests(OpenBaoFixture fixture)
             var tampered = info with { Sha256 = new string('0', 64) };
             await File.WriteAllTextAsync(manifestPath,
                 JsonSerializer.Serialize(tampered));
-            (await Should.ThrowAsync<InvalidOperationException>(
-                () => backup.RestoreAsync(tenant, info.Name)))
-                .Message.ShouldContain("sha256");
+            var tamperedEx = await Should.ThrowAsync<DomainException>(
+                () => backup.RestoreAsync(tenant, info.Name));
+            tamperedEx.Status.ShouldBe(409);
+            tamperedEx.Message.ShouldContain("sha256");
 
             await Should.ThrowAsync<FileNotFoundException>(
                 () => backup.RestoreAsync(tenant, "never-made.db"));

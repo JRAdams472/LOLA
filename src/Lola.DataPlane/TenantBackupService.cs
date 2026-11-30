@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Dapper;
+using Lola.Application.Errors;
 using Lola.Application.Identity;
 using Lola.Application.Security;
 using Lola.Domain.Identity;
@@ -101,13 +102,13 @@ public sealed class TenantBackupService(
         // as "file is not a database" before any bytes move.
         var actual = await Sha256Async(backupPath, ct);
         if (!string.Equals(actual, info.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(
+            throw DomainException.Conflict(
                 $"backup '{name}' failed manifest sha256 verification");
         using (var probe = OpenReadonlyKeyed(backupPath, keyHex))
         {
             var check = await probe.ExecuteScalarAsync<string>("PRAGMA integrity_check");
             if (check != "ok")
-                throw new InvalidOperationException(
+                throw DomainException.Conflict(
                     $"backup '{name}' failed integrity_check: {check}");
         }
 
@@ -120,7 +121,7 @@ public sealed class TenantBackupService(
             var busy = await live.ExecuteScalarAsync<int>(
                 "PRAGMA wal_checkpoint(TRUNCATE)");
             if (busy != 0)
-                throw new InvalidOperationException(
+                throw DomainException.Conflict(
                     "tenant file is busy — restore aborted before the " +
                     "swap; retry in a write-quiet window");
         }
