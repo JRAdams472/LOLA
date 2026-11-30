@@ -145,6 +145,35 @@ public sealed class FeeRepositoryTests(OpenBaoFixture fixture)
     }
 
     [Fact]
+    public async Task GetItem_materializes_the_eval_join_row()
+    {
+        var (repo, rec) = await ProvisionAsync();
+        try
+        {
+            using (TenantContext.Use(TenantScope.From(rec)))
+            {
+                await repo.EnqueueAsync(Eval(), "ob-1", "eval", "{}");
+                await repo.CompleteAsync("ob-1", "eval-1", "zara",
+                    "{}", Items("eval-1"), "2026-10-29T00:00:00.000Z");
+
+                var lookup = await repo.GetItemAsync(
+                    "item-eval-1-orig");
+                lookup.ShouldNotBeNull();
+                lookup.ApplicationId.ShouldBe("app-1");
+                lookup.Variant.ShouldBe("");
+                lookup.Item.ItemId.ShouldBe("item-eval-1-orig");
+                lookup.Item.FeeCode.ShouldBe("origination");
+                lookup.Item.Total.ShouldBe(900.0);
+            }
+        }
+        finally
+        {
+            await new TransitKeyManager(fixture.Transit)
+                .DestroyAsync(rec.Id);
+        }
+    }
+
+    [Fact]
     public async Task Worker_cycle_reschedule_then_dlq()
     {
         var (repo, rec) = await ProvisionAsync();

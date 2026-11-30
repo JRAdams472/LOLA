@@ -14,11 +14,10 @@ public sealed class VendorOrderSummaryTests
     {
         VendorKind.Credit => new JsonObject
         {
-            ["decisionScore"] = 744,
             ["bureaus"] = new JsonArray(
-                new JsonObject { ["score"] = 742 },
-                new JsonObject { ["score"] = 738 },
-                new JsonObject { ["score"] = 751 }),
+                new JsonObject { ["score"] = 724 },
+                new JsonObject { ["score"] = 731 },
+                new JsonObject { ["score"] = 718 }),
             ["externalId"] = "stub-credit-x"
         },
         VendorKind.Voe => new JsonObject
@@ -50,7 +49,7 @@ public sealed class VendorOrderSummaryTests
     };
 
     [Theory]
-    [InlineData(VendorKind.Credit, "score 744 · 3 bureaus")]
+    [InlineData(VendorKind.Credit, "score 724 · 3 bureaus")]
     [InlineData(VendorKind.Voe, "employment active · 56mo tenure")]
     [InlineData(VendorKind.Voi, "$118,500/yr verified")]
     [InlineData(VendorKind.Flood,

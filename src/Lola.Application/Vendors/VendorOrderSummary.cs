@@ -35,10 +35,45 @@ public static class VendorOrderSummary
             try { return report[key]?.GetValue<bool>(); }
             catch { return null; }
         }
+        long? NodeNum(JsonNode? node)
+        {
+            if (node is null) return null;
+            try { return node.GetValue<int>(); }
+            catch { }
+            try { return node.GetValue<long>(); }
+            catch { }
+            try { return (long)node.GetValue<decimal>(); }
+            catch { return null; }
+        }
+        // Canonical tri-merge reports carry per-bureau scores, not a
+        // pre-computed top-level decision score. Mirror the domain
+        // representative-score rule (middle of three, lower of two,
+        // sole of one) while accepting legacy/vendor-precomputed
+        // fields when an adapter supplies them.
+        long? CreditScore()
+        {
+            var direct = NodeNum(report["decisionScore"])
+                ?? NodeNum(report["representativeScore"]);
+            if (direct is not null) return direct;
+            if (report["bureaus"] is not JsonArray arr) return null;
+            var scores = arr
+                .Select(n => n is JsonObject b ? NodeNum(b["score"]) : null)
+                .Where(s => s is not null)
+                .Select(s => s!.Value)
+                .Order()
+                .ToList();
+            return scores.Count switch
+            {
+                0 => null,
+                1 => scores[0],
+                2 => scores[0],
+                _ => scores[1],
+            };
+        }
         return kind switch
         {
             VendorKind.Credit =>
-                $"score {Num("decisionScore")?.ToString() ?? "—"} · " +
+                $"score {CreditScore()?.ToString() ?? "—"} · " +
                 $"{(report["bureaus"] is JsonArray b ? b.Count : 0)} bureaus",
             VendorKind.Voe =>
                 $"employment {Str("employmentStatus") ?? "—"} · " +
