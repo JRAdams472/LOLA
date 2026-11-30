@@ -28,6 +28,10 @@ PORTAL_REDIRECT = "http://localhost:3300/callback"
 BORROWER_EMAIL = "portal-demo@example.test"
 BORROWER_NAME = "Demo Portal"
 BORROWER_PASSWORD = "wiki-portal-demo-pass"
+PARTNER_EMAIL = "partner-demo@example.test"
+PARTNER_NAME = "Demo Broker"
+PARTNER_PASSWORD = "wiki-partner-demo-pass"
+PARTNER_ORG = "Demo TPO Partners"
 
 # Minimal valid PDFs with text payloads — the allowlist sniffs %PDF
 # magic; ClamAV passes them clean; the rule classifier reads the
@@ -120,6 +124,26 @@ def wait_clean(borrower: str, app_id: str, tries: int = 60) -> None:
     raise SystemExit("uploads never reached a terminal scan state")
 
 
+def create_partner_invite(admin: str) -> str:
+    r = api(
+        "POST",
+        f"/api/admin/tenants/{TENANT}/partner-invites",
+        admin,
+        json={
+            "email": PARTNER_EMAIL,
+            "role": "Broker",
+            "org": PARTNER_ORG,
+        },
+    )
+    url = r.json()["inviteUrl"]
+    return urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["token"][0]
+
+
+def user_id(admin: str, email: str) -> str:
+    rows = api("GET", f"/api/admin/tenants/{TENANT}/users", admin).json()
+    return next(r["id"] for r in rows if r["email"] == email)
+
+
 def main() -> None:
     officer = login()
     print("officer ok")
@@ -160,6 +184,52 @@ def main() -> None:
         json={},
     )
     print("submitted", app_id)
+
+    # M19 partner area — TenantAdmin invites a synthetic broker, the
+    # broker accepts through the public invite flow, staff links them to
+    # the submitted application, and the broker adds one own-scope upload
+    # so both partner screens have real content.
+    admin = login("admin@lola.dev", "lola-admin-dev")
+    partner_token = create_partner_invite(admin)
+    r = requests.post(
+        f"{API}/api/invites/accept",
+        json={
+            "token": partner_token,
+            "displayName": PARTNER_NAME,
+            "password": PARTNER_PASSWORD,
+        },
+        timeout=30,
+    )
+    if r.status_code >= 400:
+        raise SystemExit(f"partner invite accept -> {r.status_code}: {r.text[:300]}")
+    partner = login(PARTNER_EMAIL, PARTNER_PASSWORD, PORTAL_CLIENT, PORTAL_REDIRECT)
+    partner_id = user_id(admin, PARTNER_EMAIL)
+    api(
+        "PUT",
+        f"/api/tenants/{TENANT}/applications/{app_id}/partners/{partner_id}",
+        officer,
+        json={},
+    )
+    upload_pdf(partner, app_id, "other", "partner-support.pdf")
+    wait_clean(partner, app_id)
+    api(
+        "POST",
+        f"/api/tenants/{TENANT}/applications/{app_id}/preapproval-letters",
+        partner,
+        json={},
+    )
+    for _ in range(60):
+        docs = api(
+            "GET",
+            f"/api/tenants/{TENANT}/applications/{app_id}/documents",
+            partner,
+        ).json()
+        if any(d["kind"] == "preapproval-letter" and d["status"] == "completed" for d in docs):
+            break
+        time.sleep(1)
+    else:
+        raise SystemExit("partner preapproval letter never completed")
+    print("partner linked + upload clean + letter completed")
 
     # Officer drives the package so "Documents from us" has content.
     api("POST", f"/api/tenants/{TENANT}/applications/{app_id}/fees", officer, json={})
@@ -227,6 +297,7 @@ def main() -> None:
     out.mkdir(exist_ok=True)
     (out / "pending-invite.txt").write_text(url)
     (out / "submitted-app.txt").write_text(app_id)
+    (out / "partner-app.txt").write_text(app_id)
     print("portal seed done")
 
 

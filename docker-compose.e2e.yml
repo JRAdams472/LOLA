@@ -10,6 +10,10 @@
 #
 # Then `node tools/wiki-shots/capture.mjs` (or re-run the seeder on the
 # host: `API_URL=http://localhost:8200 python tools/wiki-shots/seed_demo.py`).
+#
+# Recreate trap: `down -v` silently fails to drop volumes while one-shot
+# seed/stub-bind containers still exist — remove the project containers
+# first, or a stale keyed control.db survives into the next boot.
 services:
   openbao-init:
     volumes:
@@ -34,6 +38,12 @@ services:
       DOC_ADAPTER: stub
       ISPPR_ADMIN_EMAIL: ""
       ISPPR_ADMIN_PASSWORD: ""
+      # The shots stack is fully synthetic — zero real data by design.
+      # The control-plane file key is dropped ONLY here so the stub-bind
+      # one-shot (plain sqlite3) can write the synthetic ISPPr binding:
+      # no API surface writes vendor bindings, and python cannot open
+      # SQLCipher files. Dev/prod control planes stay keyed (MPE-276).
+      CONTROL_DB_KEY_FILE: ""
     volumes:
       - lola-data:/app/data
       - ./data/openbao-e2e:/run/openbao:ro

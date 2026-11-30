@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { apiGet } from "@/lib/api";
+import { apiGet, apiPost } from "@/lib/api";
 import { uploadDoc } from "@/lib/documents";
 
 /**
@@ -29,12 +29,17 @@ export interface PartnerApplication {
   loanAmount: string | null;
 }
 
+/** Same wire shape as the borrower projection — public fields only.
+ *  Render through `conditionLabel` (lib/conditions) so auto-titles map
+ *  to external vocabulary instead of leaking finding tokens. */
 export interface PartnerCondition {
   conditionId: string;
-  label: string;
-  statusLabel: string;
-  statusKey: string;
-  neededUtc: string | null;
+  kind: string;
+  state: string;
+  blocking: boolean;
+  title: string;
+  openedUtc: string;
+  closedUtc: string | null;
 }
 
 export interface PartnerUpload {
@@ -45,6 +50,18 @@ export interface PartnerUpload {
   filename: string;
   sizeBytes: number;
   uploadedUtc: string | null;
+}
+
+export interface PartnerGeneratedDoc {
+  docId: string;
+  applicationId: string;
+  kind: string;
+  packageName: string;
+  status: string;
+  filename: string | null;
+  error: string | null;
+  createdUtc: string | null;
+  completedUtc: string | null;
 }
 
 interface ApplicationPage {
@@ -138,6 +155,35 @@ export function usePartnerUploads(
       ),
     [tid, appId],
   );
+}
+
+/** Generated letters only — the API filters non-preapproval rows out
+ *  before they cross the partner wire. */
+export function usePartnerDocuments(
+  tid: string | null | undefined,
+  appId: string,
+) {
+  return useFetch(
+    async () =>
+      getOrThrow<PartnerGeneratedDoc[]>(
+        `/api/tenants/${tid}/applications/${appId}/documents`,
+      ),
+    [tid, appId],
+  );
+}
+
+export async function requestPreapprovalLetter(
+  tid: string,
+  appId: string,
+): Promise<{ ok: boolean; message?: string }> {
+  const { status } = await apiPost(
+    `/api/tenants/${tid}/applications/${appId}/preapproval-letters`,
+    {},
+  );
+  if (status === 403) return { ok: false, message: "Not linked to this application" };
+  if (status === 409) return { ok: false, message: "The application is missing letter details" };
+  if (status >= 400) return { ok: false, message: "The letter request didn't go through" };
+  return { ok: true };
 }
 
 export { uploadDoc };

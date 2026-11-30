@@ -316,9 +316,17 @@ public static class ApplicationEndpoints
         group.MapGet("/{appId}/uploads", async (string id, string appId,
                 ClaimsPrincipal user, IMessageBus bus,
                 CancellationToken ct) => await
-            Guarded(id, async () => await bus.InvokeAsync<IReadOnlyList<VaultDocDto>>(
-                new GetApplicationUploadsQuery(id, appId,
-                    Actor(user), LolaPolicies.ScopeFor(user)), ct)));
+            Guarded(id, async () =>
+            {
+                // Partners get the friendly, internal-vocabulary-stripped
+                // projection — raw scan states and error text stay inside.
+                if (LolaPolicies.ScopeFor(user) == ActorScope.Partner)
+                    return (object)await bus.InvokeAsync<IReadOnlyList<PartnerUploadItem>>(
+                        new GetPartnerUploadsQuery(id, appId, Actor(user)), ct);
+                return await bus.InvokeAsync<IReadOnlyList<VaultDocDto>>(
+                    new GetApplicationUploadsQuery(id, appId,
+                        Actor(user), LolaPolicies.ScopeFor(user)), ct);
+            }));
 
         group.MapGet("/{appId}/uploads/{docId}", async (string id,
                 string appId, string docId, ClaimsPrincipal user,

@@ -66,8 +66,12 @@ public static class UploadVaultDocHandler
             throw;
         }
 
+        // Ownership is part of the idempotency boundary: partner vault
+        // reads are uploaded_by-scoped, so identical bytes uploaded by a
+        // different actor must become their own row rather than dedupe
+        // into an unreachable staff-owned upload.
         var requestHash =
-            $"up:{sealing.Sha256Hex}:{c.AppId}:{c.Classification.ToLowerInvariant()}";
+            $"up:{sealing.Sha256Hex}:{c.AppId}:{c.ActorId}:{c.Classification.ToLowerInvariant()}";
         var record = new VaultDocRecord(
             docId, c.AppId, c.Classification.ToLowerInvariant(),
             c.DeclaredFileName ?? "upload", contentType,

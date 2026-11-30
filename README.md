@@ -307,6 +307,27 @@ through `DocKind.Normalize`. A classifier failure is audited and the
 doc still promotes — AV remains the only pipeline gate. See
 [`docs/m18-plan.md`](docs/m18-plan.md).
 
+TPO partner channel (M19) — lenders can invite external **Broker** and
+**Realtor** users into their tenant without giving them staff reach.
+TenantAdmin-only partner invites carry the partner organization onto the
+control-plane user; acceptance lands the user in the external-role group,
+and officers link that user to individual applications through
+`PUT/DELETE …/applications/{id}/partners/{userId}`. A row in
+`application_partners` is the entire authorization boundary: partner
+application lists are SQL-scoped to linked rows, cross-linked reads fail
+closed 403, writes/staff surfaces are denied, detail reads use the
+allowlisted metadata projection with no reveal path, vault reads expose
+only the partner's own uploads, and generated-document reads expose only
+pre-approval letters on linked apps. Partners use the portal `/partner`
+area for linked loans, conditions, and their own uploads.
+`POST …/applications/{id}/preapproval-letters` is the narrow generation
+channel: staff may trigger it on any app, linked partners on their own
+links, and the ISPPr payload is only borrower name, requested amount,
+expiration date, and lender identity. Partner triggers are attributed as
+`partner:{userId}` on both `preapproval_requested` audit rows and the
+hash-chained loan-event spine; unlinking closes access immediately. See
+[`docs/m19-plan.md`](docs/m19-plan.md).
+
 Ops docs: [`docs/openbao-runbook.md`](docs/openbao-runbook.md) ·
 [`docs/identity-runbook.md`](docs/identity-runbook.md) ·
 [`docs/data-plane-runbook.md`](docs/data-plane-runbook.md) ·
