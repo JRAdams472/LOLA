@@ -23,6 +23,10 @@ public static class GetApplicationDocumentsHandler
         _ = await UpdateDraftHandler.RequireAppAsync(
             apps, q.AppId, q.ActorId, q.Scope, ct);
         var rows = await docs.ListDocsAsync(q.AppId, ct);
+        if (q.Scope == ActorScope.Partner)
+            rows = rows.Where(r =>
+                r.Kind == DisclosurePayloadBuilder.PreapprovalLetter)
+                .ToList();
         return rows.Select(DocWire.ToDto).ToList();
     }
 }

@@ -31,6 +31,10 @@ public static class GetDocumentDownloadHandler
                 "document not found");
         _ = await UpdateDraftHandler.RequireAppAsync(
             apps, doc.ApplicationId, q.ActorId, q.Scope, ct);
+        if (q.Scope == ActorScope.Partner
+            && doc.Kind != DisclosurePayloadBuilder.PreapprovalLetter)
+            throw Errors.DomainException.NotFound(
+                "document not found");
         if (doc.Status != "completed" || doc.RequestId is null)
             throw Errors.DomainException.Conflict(
                 "document package is not completed yet");

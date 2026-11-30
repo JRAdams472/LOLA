@@ -1,6 +1,7 @@
 using Lola.Application.Admin;
 using Lola.Application.Applications;
 using Lola.Application.Audit;
+using Lola.Application.Events;
 using Lola.Application.Fees;
 using Lola.Application.Identity;
 using Lola.Application.Pricing;
@@ -17,7 +18,8 @@ namespace Lola.Application.Documents;
 /// app+kind+payload returns the original doc id.
 public sealed record RequestDocumentPackageCommand(
     string TenantId, string AppId, string ActorId, ActorScope Scope,
-    string Kind, IReadOnlyList<string>? ReasonCodes = null);
+    string Kind, IReadOnlyList<string>? ReasonCodes = null,
+    string? ExpiresUtc = null);
 
 public sealed record DocAccepted(string DocId, bool Deduplicated);
 
@@ -28,15 +30,24 @@ public static class RequestDocumentPackageHandler
         IDocumentRepository docs, IDocumentService adapter,
         IRateLockRepository locks, IFeeRepository fees,
         ITenantRegistry registry, ITenantAuditLog audit,
-        Compliance.IToleranceRepository tolerance,
+        ILoanEventLog events, Compliance.IToleranceRepository tolerance,
         CancellationToken ct)
     {
         AdminGuards.RequireTenant(c.TenantId);
-        if (c.Scope != ActorScope.Staff)
+        // Generation is staff-only, except the deliberately narrow
+        // preapproval-letter channel a linked partner may request
+        // (MPE-267). Borrowers never mint generated packages.
+        var isPreapproval =
+            c.Kind == DisclosurePayloadBuilder.PreapprovalLetter;
+        var generationAllowed = c.Scope == ActorScope.Staff
+            || (c.Scope == ActorScope.Partner && isPreapproval);
+        if (!generationAllowed)
             throw Errors.DomainException.Forbidden(
-                "document generation is a staff action");
+                c.Scope == ActorScope.Partner
+                    ? "partner package generation is limited to preapproval letters"
+                    : "document generation is a staff action");
         var app = await UpdateDraftHandler.RequireAppAsync(
-            apps, c.AppId, c.ActorId, ActorScope.Staff, ct);
+            apps, c.AppId, c.ActorId, c.Scope, ct);
 
         // The vendor customer comes from the tenant's provisioning
         // binding — a tenant with no ISPPr link can't generate.
@@ -46,6 +57,14 @@ public static class RequestDocumentPackageHandler
         var customerId = tenant.IspprCustomerId
             ?? throw Errors.DomainException.Conflict(
                 "tenant has no document-vendor binding");
+        DateTimeOffset? expiresUtc = null;
+        if (c.ExpiresUtc is not null)
+        {
+            if (!DateTimeOffset.TryParse(c.ExpiresUtc, out var parsed))
+                throw Errors.DomainException.BadRequest(
+                    "expiresUtc must be an ISO-8601 date or timestamp");
+            expiresUtc = parsed;
+        }
 
         // le-package inputs: active lock + latest done fee eval —
         // the payload builder re-checks both and 409s as well.
@@ -73,7 +92,8 @@ public static class RequestDocumentPackageHandler
         }
 
         var documents = DisclosurePayloadBuilder.Build(
-            c.Kind, c.AppId, app.Doc, lock_, breakdown, c.ReasonCodes);
+            c.Kind, c.AppId, app.Doc, lock_, breakdown, c.ReasonCodes,
+            expiresUtc, tenant.DisplayName);
 
         var docId = $"doc-{Guid.NewGuid():N}";
         var request = new DocPackageRequest(customerId,
@@ -109,10 +129,18 @@ public static class RequestDocumentPackageHandler
                     disclosureKind, evalId,
                     result.DocId, resetOf, ct);
             }
-            await audit.WriteAsync(c.ActorId, "doc_generate",
+            var auditActor = isPreapproval && c.Scope == ActorScope.Partner
+                ? $"partner:{c.ActorId}" : c.ActorId;
+            await audit.WriteAsync(auditActor,
+                isPreapproval ? "preapproval_requested" : "doc_generate",
                 "application", c.AppId,
                 AuditFields.InDoc(app.Doc),
                 $"{c.Kind} generation requested", ct);
+            if (isPreapproval)
+                await events.WriteAsync(new LoanEventDraft(c.AppId,
+                    LoanEventKind.PreapprovalRequested, auditActor,
+                    "document", result.DocId, "document_kind",
+                    AfterVal: DisclosurePayloadBuilder.PreapprovalLetter), ct);
         }
         return new DocAccepted(result.DocId, result.Deduplicated);
     }

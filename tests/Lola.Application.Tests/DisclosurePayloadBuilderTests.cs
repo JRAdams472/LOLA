@@ -73,6 +73,7 @@ public sealed class DisclosurePayloadBuilderTests
     [Theory]
     [InlineData("le-package")]
     [InlineData("adverse-action")]
+    [InlineData("preapproval-letter")]
     public void Every_template_emits_exactly_its_manifest_field_set(
         string kind)
     {
@@ -124,6 +125,57 @@ public sealed class DisclosurePayloadBuilderTests
             DisclosurePayloadBuilder.Build(
                 "le-package", AppId, Doc(), Lock(), pending));
         ex.Status.ShouldBe(409);
+    }
+
+    // ---- preapproval-letter minimization ------------------------------
+
+    [Fact]
+    public void Preapproval_payload_is_the_minimal_letter_shape()
+    {
+        var expires = DateTimeOffset.UtcNow.AddDays(45);
+        var docs = DisclosurePayloadBuilder.Build(
+            "preapproval-letter", AppId, Doc(), null, null,
+            expiresUtc: expires, lenderName: "TPO Lending");
+        var payload = docs.ShouldHaveSingleItem().Payload;
+
+        payload.Select(kv => kv.Key).OrderBy(k => k).ShouldBe([
+            "borrowerName", "expirationDate", "lenderName",
+            "requestedAmount"]);
+        payload["borrowerName"]!.GetValue<string>()
+            .ShouldBe("Ada M Lovelace");
+        payload["requestedAmount"]!.GetValue<decimal>().ShouldBe(350000m);
+        payload["expirationDate"]!.GetValue<string>()
+            .ShouldBe(expires.ToString("yyyy-MM-dd"));
+        payload["lenderName"]!.GetValue<string>().ShouldBe("TPO Lending");
+
+        var json = payload.ToJsonString();
+        json.ShouldNotContain("123456789");
+        json.ShouldNotContain("1990-01-01");
+        json.ShouldNotContain("ada@example.com");
+        json.ShouldNotContain("Analytical");
+        json.ShouldNotContain("Engine Co");
+    }
+
+    [Fact]
+    public void Preapproval_requires_a_requested_amount()
+    {
+        var doc = Doc();
+        doc.Set("loan_amount", "");
+        doc.Set("loan.base_amount", "");
+        var ex = Should.Throw<DomainException>(() =>
+            DisclosurePayloadBuilder.Build(
+                "preapproval-letter", AppId, doc, null, null));
+        ex.Status.ShouldBe(409);
+    }
+
+    [Fact]
+    public void Preapproval_rejects_a_past_expiration()
+    {
+        var ex = Should.Throw<DomainException>(() =>
+            DisclosurePayloadBuilder.Build(
+                "preapproval-letter", AppId, Doc(), null, null,
+                expiresUtc: DateTimeOffset.UtcNow.AddDays(-1)));
+        ex.Status.ShouldBe(400);
     }
 
     // ---- adverse-action validation -----------------------------------

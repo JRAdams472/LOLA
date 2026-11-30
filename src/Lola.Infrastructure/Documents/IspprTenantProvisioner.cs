@@ -9,7 +9,7 @@ namespace Lola.Infrastructure.Documents;
 /// binding onto the registry row —
 ///   client (name=slug) → customer (external_ref=slug)
 ///   → api-key (generate scope, wrapped under the tenant transit key)
-///   → the four manifest-declared template masters (409 = skip).
+///   → the manifest-declared template masters (409 = skip).
 /// Re-entrant like every provisioning step: ids that already exist on
 /// the row are reused, and the plaintext key is created only when no
 /// wrapped key is stored — plaintext crosses exactly once, then only

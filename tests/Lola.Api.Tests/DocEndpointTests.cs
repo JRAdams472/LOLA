@@ -397,7 +397,10 @@ public sealed class DocEndpointTests(LolaApiFactory factory)
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = await first.Content.ReadFromJsonAsync<JsonElement>();
         var templates = body.GetProperty("templates");
-        templates.GetArrayLength().ShouldBe(4);
+        templates.GetArrayLength().ShouldBe(5);
+        templates.EnumerateArray().Select(t =>
+            t.GetProperty("name").GetString())
+            .ShouldContain("preapproval-letter");
         foreach (var t in templates.EnumerateArray())
             t.GetProperty("version").GetInt64().ShouldBe(2);
 
