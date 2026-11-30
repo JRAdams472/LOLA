@@ -34,6 +34,16 @@ Seeded clients (`OidcClientSeeder`, idempotent at boot):
 - `svc-{tenant}` — confidential, created per tenant by the provisioning
   pipeline; its tokens carry `tid={tenant}` and scope to that tenant only
 
+`svc-{tenant}` is a machine principal, not a headless loan officer
+(MPE-271 security-remediation decision). It may use the application and
+`AdminRead` surfaces inside its own tenant, but `TenantStaff` surfaces —
+staff workflow detail, condition mutations/detail, retention reporting,
+and the human task queue — require an interactive TenantAdmin or
+LoanOfficer. Fleet lifecycle operations are narrower still: tenant-bound
+service clients are denied `PlatformOps`; only designated global clients
+such as `lola-ops`/`lola-svc` can provision, backup/restore, migrate, or
+erase across the fleet.
+
 Registering a new client: insert via `IOpenIddictApplicationManager`
 (the seeder and `TenantServiceClientProvisioner` show the pattern) —
 secrets are hashed by the manager, never stored plaintext.
@@ -69,8 +79,8 @@ and fails the boot on anything missing/corrupt. Rotation and recovery:
 
 ## Tenant provisioning
 
-`POST /api/admin/tenants` (TenantAdmin or Service policy) runs the
-re-entrant pipeline:
+`POST /api/admin/tenants` (`PlatformOps` policy) runs the re-entrant
+pipeline:
 
 `registry → transit-keys → data-file → activate → svc-client`
 
