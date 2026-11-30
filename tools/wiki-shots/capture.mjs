@@ -30,6 +30,7 @@ async function main() {
   await page.goto(WEB);
   await page.waitForURL(/account\/login/);
   await shot(page, "officer-login");
+  await page.fill('input[name="org"]', "demo");
   await page.fill('input[name="email"]', EMAIL);
   await page.fill('input[name="password"]', PASSWORD);
   await page.click('button[type="submit"]');

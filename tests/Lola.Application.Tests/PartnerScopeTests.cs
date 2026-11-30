@@ -125,6 +125,22 @@ public sealed class PartnerScopeTests
     }
 
     [Fact]
+    public async Task Partner_uploads_projection_strips_scan_vocabulary()
+    {
+        using var _ = Scope();
+        var list = await GetPartnerUploadsHandler.Handle(
+            new GetPartnerUploadsQuery("t1", "app-1", "u-broker"),
+            new FakeApps(App(), links: [("app-1", "u-broker")]),
+            new FakeVault([Doc("d-mine", "u-broker")]), default);
+        var row = list.ShouldHaveSingleItem();
+        // `clean` never crosses the partner wire — the friendly
+        // borrower-vocabulary pair does (BorrowerStatusMap).
+        row.StatusKey.ShouldBe("received");
+        row.StatusLabel.ShouldBe("Received");
+        row.VaultDocId.ShouldBe("d-mine");
+    }
+
+    [Fact]
     public async Task Partner_cannot_read_another_uploaders_doc()
     {
         using var _ = Scope();

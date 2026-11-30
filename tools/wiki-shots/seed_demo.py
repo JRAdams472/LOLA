@@ -70,7 +70,7 @@ def login(
     return_url = urllib.parse.parse_qs(parsed.query).get("returnUrl", ["/"])[0]
     r = s.post(
         f"{API}/account/login",
-        data={"email": email, "password": password, "returnUrl": return_url},
+        data={"org": TENANT, "email": email, "password": password, "returnUrl": return_url},
         allow_redirects=False,
     )
     assert r.status_code == 302, f"login POST -> {r.status_code}"

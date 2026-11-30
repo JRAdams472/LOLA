@@ -282,10 +282,22 @@ public sealed class PartnerTests(LolaApiFactory factory)
         cond.EnumerateArray().ShouldBeEmpty();
 
         // Upload — accepted on the linked app; list shows own only.
+        // Regression (live M19 marquee): an identical byte payload first
+        // uploaded by staff must not dedupe the partner's row away —
+        // ownership is part of the idempotency boundary because partner
+        // registry reads are uploaded_by-scoped.
+        var bytes = "%PDF-1.4 partner doc"u8.ToArray();
+        var staffPdf = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(bytes), "file", "staff-copy.pdf" }
+        };
+        (await officer.PostAsync(
+                $"/api/tenants/{tenant}/applications/{appId}"
+                + "/uploads?classification=paystub", staffPdf))
+            .StatusCode.ShouldBe(HttpStatusCode.Accepted);
         var pdf = new MultipartFormDataContent
         {
-            { new ByteArrayContent(
-                "%PDF-1.4 partner doc"u8.ToArray()), "file", "poa.pdf" }
+            { new ByteArrayContent(bytes), "file", "poa.pdf" }
         };
         (await broker.PostAsync(
                 $"/api/tenants/{tenant}/applications/{appId}"
@@ -293,9 +305,19 @@ public sealed class PartnerTests(LolaApiFactory factory)
             .StatusCode.ShouldBe(HttpStatusCode.Accepted);
         var ups = await broker.GetFromJsonAsync<JsonElement>(
             $"/api/tenants/{tenant}/applications/{appId}/uploads");
-        ups.EnumerateArray().ShouldHaveSingleItem()
-            .GetProperty("filename").GetString()
+        var partnerRow = ups.EnumerateArray().ShouldHaveSingleItem();
+        partnerRow.GetProperty("filename").GetString()
             .ShouldBe("poa.pdf");
+        // Partner rows are the friendly stripped projection — scan-state
+        // vocabulary and vault internals never cross the wire.
+        partnerRow.GetProperty("statusKey").GetString().ShouldNotBeNullOrEmpty();
+        partnerRow.GetProperty("statusLabel").GetString().ShouldNotBeNullOrEmpty();
+        partnerRow.TryGetProperty("status", out _).ShouldBeFalse();
+        partnerRow.TryGetProperty("error", out _).ShouldBeFalse();
+        partnerRow.TryGetProperty("sha256", out _).ShouldBeFalse();
+        var staffUps = await officer.GetFromJsonAsync<JsonElement>(
+            $"/api/tenants/{tenant}/applications/{appId}/uploads");
+        staffUps.EnumerateArray().Count().ShouldBe(2);
 
         // Revoke — detail + uploads close immediately.
         (await officer.DeleteAsync(

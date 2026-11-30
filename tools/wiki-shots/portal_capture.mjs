@@ -16,6 +16,8 @@ const { chromium } = require("@playwright/test");
 const PORTAL = process.env.PORTAL_URL ?? "http://localhost:3300";
 const EMAIL = "portal-demo@example.test";
 const PASSWORD = "wiki-portal-demo-pass";
+const PARTNER_EMAIL = "partner-demo@example.test";
+const PARTNER_PASSWORD = "wiki-partner-demo-pass";
 const OUT = fileURLToPath(new URL("./out/", import.meta.url));
 
 mkdirSync(OUT, { recursive: true });
@@ -38,6 +40,7 @@ async function main() {
   // ── OIDC login as the seeded borrower ────────────────────────────
   await page.goto(PORTAL);
   await page.waitForURL(/account\/login/);
+  await page.fill('input[name="org"]', "demo");
   await page.fill('input[name="email"]', EMAIL);
   await page.fill('input[name="password"]', PASSWORD);
   await page.click('button[type="submit"]');
@@ -64,6 +67,32 @@ async function main() {
   // condition; the "What we need" section lists it in borrower language.
   await page.getByText("What we need").waitFor();
   await shot(page, "portal-documents");
+
+  // ── partner area (M19) — a separate browser context so the borrower
+  // IdP session can't SSO the broker past the password prompt. ───────
+  const partnerContext = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  const partner = await partnerContext.newPage();
+  await partner.goto(`${PORTAL}/partner`);
+  await partner.waitForURL(/account\/login/);
+  await partner.fill('input[name="org"]', "demo");
+  await partner.fill('input[name="email"]', PARTNER_EMAIL);
+  await partner.fill('input[name="password"]', PARTNER_PASSWORD);
+  await partner.click('button[type="submit"]');
+  await partner
+    .getByRole("heading", { name: "Partner portal" })
+    .waitFor({ timeout: 30_000 });
+  await partner.getByText(appId).waitFor();
+  await shot(partner, "portal-partner-list");
+
+  await partner.goto(`${PORTAL}/partner/${appId}`);
+  await partner.getByText("partner-support.pdf").waitFor();
+  await partner.getByText("Received").first().waitFor();
+  await partner.getByText("Pre-approval letter").first().waitFor();
+  await partner.getByText("Ready").first().waitFor();
+  await shot(partner, "portal-partner-detail");
+  await partnerContext.close();
 
   await browser.close();
 }
