@@ -16,18 +16,21 @@ public enum AppOperation
 }
 
 /// The operation→scope matrix, deny-by-default: staff and the owning
-/// borrower keep their existing contracts; a partner's whole reach is
-/// the linked-app metadata projection plus the own-upload vault
-/// surface, so plaintext exports and package reads are denied until a
-/// kind-specific permission exists (MPE-267).
+/// borrower keep their existing contracts. Partners may reach the
+/// generated-package operation only so the read paths can narrow them
+/// to preapproval letters on linked applications (MPE-267); plaintext
+/// exports remain closed.
 internal static class ApplicationOperations
 {
     public static void Require(ActorScope scope, AppOperation operation)
     {
         var allowed = operation switch
         {
-            AppOperation.Export or AppOperation.PackageAccess
+            AppOperation.Export
                 => scope is ActorScope.Staff or ActorScope.Borrower,
+            AppOperation.PackageAccess
+                => scope is ActorScope.Staff or ActorScope.Borrower
+                    or ActorScope.Partner,
             _ => false,
         };
         if (!allowed)

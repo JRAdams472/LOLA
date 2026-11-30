@@ -309,9 +309,9 @@ public sealed class PartnerTests(LolaApiFactory factory)
     /// MPE-272 operation matrix — an active application link does NOT
     /// extend a partner's reach to privileged outputs. On the same
     /// LINKED app (with a populated synthetic package): no plaintext
-    /// MISMO/ULDD, no package list/detail/download, no signer call —
-    /// and the detail read is the narrow metadata projection, never
-    /// the staff document.
+    /// MISMO/ULDD, non-preapproval package rows are invisible, no
+    /// signer call — and the detail read is the narrow metadata
+    /// projection, never the staff document.
     [Fact]
     public async Task Linked_partner_denied_privileged_outputs()
     {
@@ -403,18 +403,21 @@ public sealed class PartnerTests(LolaApiFactory factory)
         detail.TryGetProperty("borrowerUserId", out _).ShouldBeFalse();
         detail.TryGetProperty("borrowerName", out _).ShouldBeFalse();
 
-        // Privileged outputs on the linked app — all denied, none
-        // returning protected content.
+        // Privileged outputs on the linked app — exports stay denied;
+        // generated-package reads are narrowed to preapproval letters
+        // only, so this adverse-action row is invisible (404, not a
+        // kind leak).
         var mismo = await partner.GetAsync($"{base_}/export-mismo");
         mismo.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await mismo.Content.ReadAsStringAsync())
             .TrimStart().ShouldStartWith("{");
         (await partner.GetAsync($"{base_}/export-uldd"))
             .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await partner.GetAsync($"{base_}/documents"))
-            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var partnerDocs = await partner.GetFromJsonAsync<JsonElement>(
+            $"{base_}/documents");
+        partnerDocs.EnumerateArray().ShouldBeEmpty();
         (await partner.GetAsync($"{base_}/documents/{docId}"))
-            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         var noRedirect = factory.CreateClient(
             new WebApplicationFactoryClientOptions
@@ -423,7 +426,7 @@ public sealed class PartnerTests(LolaApiFactory factory)
             partner.DefaultRequestHeaders.Authorization;
         (await noRedirect.GetAsync(
                 $"{base_}/documents/{docId}/download"))
-            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         // The signer was never reached — no presigned URL was minted.
         ((AltStubDocumentService)factory.Services
@@ -435,6 +438,245 @@ public sealed class PartnerTests(LolaApiFactory factory)
             .StatusCode.ShouldBe(HttpStatusCode.OK);
         (await officer.GetAsync($"{base_}/documents/{docId}"))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// MPE-267 — staff and linked partners can request preapproval
+    /// letters; unlinked partners cannot. The vendor payload is the
+    /// minimal letter shape, generated rows/downloads are visible to
+    /// the linked partner, and the audit/event spines carry explicit
+    /// partner attribution.
+    [Fact]
+    public async Task Preapproval_letters_partner_channel_and_scope()
+    {
+        var tenant = $"tpa-{Guid.NewGuid():N}";
+        var svc = factory.CreateClient();
+        svc.DefaultRequestHeaders.Authorization =
+            new("Bearer", await ServiceTokenAsync(
+                svc, "lola-svc", "svc-secret-value"));
+        (await svc.PostAsJsonAsync("/api/admin/tenants",
+            new
+            {
+                tenantId = tenant,
+                slug = tenant,
+                displayName = "TPO Lending"
+            }))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+        await factory.Services.GetRequiredService<ITenantRegistry>()
+            .SetIspprIdsAsync(tenant, $"cli-{tenant}", $"cust-{tenant}");
+
+        var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Authorization = new("Bearer",
+            await PkceLogin.TokenAsync(factory, tenant, LolaRole.TenantAdmin));
+        var officer = factory.CreateClient();
+        officer.DefaultRequestHeaders.Authorization = new("Bearer",
+            await PkceLogin.TokenAsync(factory, tenant, LolaRole.LoanOfficer));
+
+        var invite = await admin.PostAsJsonAsync(
+            $"/api/admin/tenants/{tenant}/partner-invites",
+            new
+            {
+                email = $"broker-{tenant}@t.dev",
+                role = "Broker",
+                org = "TPO"
+            });
+        invite.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var token = Uri.UnescapeDataString(
+            (await invite.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("inviteUrl").GetString()!.Split("token=")[1]);
+        (await factory.CreateClient().PostAsJsonAsync(
+                "/api/invites/accept",
+                new
+                {
+                    token,
+                    displayName = "Broker One",
+                    password = PkceLogin.Password
+                }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        var partner = factory.CreateClient();
+        partner.DefaultRequestHeaders.Authorization = new("Bearer",
+            await PkceLogin.TokenAsync(factory, tenant, LolaRole.Broker,
+                seed: false, email: $"broker-{tenant}@t.dev"));
+        var partnerId = (await admin.GetFromJsonAsync<JsonElement>(
+                $"/api/admin/tenants/{tenant}/users"))
+            .EnumerateArray().Single(u => u.GetProperty("email").GetString()
+                == $"broker-{tenant}@t.dev").GetProperty("id").GetString()!;
+
+        var appId = (await (await officer.PostAsJsonAsync(
+                $"/api/tenants/{tenant}/applications", new { }))
+            .Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id").GetString()!;
+        var unlinkedAppId = (await (await officer.PostAsJsonAsync(
+                $"/api/tenants/{tenant}/applications", new { }))
+            .Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id").GetString()!;
+        (await officer.PatchAsJsonAsync(
+                $"/api/tenants/{tenant}/applications/{appId}",
+                new
+                {
+                    patch = new Dictionary<string, string>
+                    {
+                        ["party[0].first_name"] = "Ada",
+                        ["party[0].last_name"] = "Lovelace",
+                        ["party[0].ssn"] = "123456789",
+                        ["party[0].dob"] = "1990-01-01",
+                        ["party[0].employment[0].monthly_income"] = "140000",
+                        ["loan_amount"] = "425000"
+                    }
+                }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await officer.PutAsJsonAsync(
+                $"/api/tenants/{tenant}/applications/{appId}"
+                + $"/partners/{partnerId}", new { }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Unlinked is a hard 403 before any document work happens.
+        (await partner.PostAsJsonAsync(
+                $"/api/tenants/{tenant}/applications/{unlinkedAppId}"
+                + "/preapproval-letters", new { }))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        // The partner channel is kind-specific: even on the linked app
+        // the generic package endpoint cannot mint adverse-action or
+        // preapproval rows, and borrowers never mint letters.
+        (await partner.PostAsJsonAsync(
+                $"/api/tenants/{tenant}/applications/{appId}/packages",
+                new
+                {
+                    kind = "adverse-action",
+                    reasonCodes = new[] { "credit-history" }
+                }))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await partner.PostAsJsonAsync(
+                $"/api/tenants/{tenant}/applications/{appId}/packages",
+                new { kind = "preapproval-letter" }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var borrower = factory.CreateClient();
+        borrower.DefaultRequestHeaders.Authorization = new("Bearer",
+            await PkceLogin.TokenAsync(factory, tenant, LolaRole.Borrower));
+        (await borrower.PostAsJsonAsync(
+                $"/api/tenants/{tenant}/applications/{appId}"
+                + "/preapproval-letters", new { }))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        // Expiry input is validated before any package is enqueued.
+        (await partner.PostAsJsonAsync(
+                $"/api/tenants/{tenant}/applications/{appId}"
+                + "/preapproval-letters",
+                new { expiresUtc = "not-a-date" }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await partner.PostAsJsonAsync(
+                $"/api/tenants/{tenant}/applications/{appId}"
+                + "/preapproval-letters",
+                new { expiresUtc = DateTimeOffset.UtcNow.AddDays(-1).ToString("O") }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        // Linked partner trigger -> accepted -> completed -> download.
+        var partnerExpires = DateTimeOffset.UtcNow.AddDays(30);
+        var partnerPost = await partner.PostAsJsonAsync(
+            $"/api/tenants/{tenant}/applications/{appId}"
+            + "/preapproval-letters",
+            new { expiresUtc = partnerExpires.ToString("O") });
+        partnerPost.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var partnerDocId = (await partnerPost.Content
+                .ReadFromJsonAsync<JsonElement>())
+            .GetProperty("docId").GetString()!;
+        var rec = await factory.Services
+            .GetRequiredService<ITenantRegistry>().FindByIdAsync(tenant);
+        (await factory.Services
+            .GetRequiredService<Lola.Api.Documents.DocOutboxProcessor>()
+            .DrainTenantAsync(rec!)).ShouldBe(1);
+
+        // Staff trigger -> accepted -> completed -> download.
+        var staffExpires = DateTimeOffset.UtcNow.AddDays(31);
+        var staffPost = await officer.PostAsJsonAsync(
+            $"/api/tenants/{tenant}/applications/{appId}"
+            + "/preapproval-letters",
+            new { expiresUtc = staffExpires.ToString("O") });
+        staffPost.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var staffDocId = (await staffPost.Content
+                .ReadFromJsonAsync<JsonElement>())
+            .GetProperty("docId").GetString()!;
+        (await factory.Services
+            .GetRequiredService<Lola.Api.Documents.DocOutboxProcessor>()
+            .DrainTenantAsync(rec!)).ShouldBe(1);
+
+        // The wire payload is exactly the minimal letter shape and the
+        // lender identity is tenant-provisioned, not hardcoded.
+        var request = ((AltStubDocumentService)factory.Services
+                .GetRequiredService<IDocumentService>())
+            .Requests.Single(r => r.IdempotencyKey == partnerDocId);
+        request.CustomerId.ShouldBe($"cust-{tenant}");
+        var payloadDoc = request.Documents.ShouldHaveSingleItem();
+        payloadDoc.TemplateId.ShouldBe("preapproval-letter");
+        var keys = payloadDoc.Payload.Select(kv => kv.Key)
+            .OrderBy(k => k).ToList();
+        keys.ShouldBe([
+            "borrowerName", "expirationDate", "lenderName",
+            "requestedAmount"]);
+        payloadDoc.Payload["borrowerName"]!.GetValue<string>()
+            .ShouldBe("Ada Lovelace");
+        payloadDoc.Payload["requestedAmount"]!.GetValue<decimal>()
+            .ShouldBe(425000m);
+        payloadDoc.Payload["expirationDate"]!.GetValue<string>()
+            .ShouldBe(partnerExpires.ToString("yyyy-MM-dd"));
+        payloadDoc.Payload["lenderName"]!.GetValue<string>()
+            .ShouldBe("TPO Lending");
+        var payloadJson = payloadDoc.Payload.ToJsonString();
+        payloadJson.ShouldNotContain("123456789");
+        payloadJson.ShouldNotContain("1990-01-01");
+        payloadJson.ShouldNotContain("140000");
+
+        var base_ = $"/api/tenants/{tenant}/applications/{appId}";
+
+        // Partner registry reads see the letters, and downloads 302.
+        var docs = await partner.GetFromJsonAsync<JsonElement>(
+            $"{base_}/documents");
+        var partnerKinds = docs.EnumerateArray()
+            .Select(d => d.GetProperty("kind").GetString()).ToList();
+        partnerKinds.Count.ShouldBe(2);
+        partnerKinds.ShouldAllBe(k => k == "preapproval-letter");
+        (await partner.GetAsync($"{base_}/documents/{partnerDocId}"))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var noRedirect = factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            { AllowAutoRedirect = false });
+        noRedirect.DefaultRequestHeaders.Authorization =
+            partner.DefaultRequestHeaders.Authorization;
+        var download = await noRedirect.GetAsync(
+            $"{base_}/documents/{partnerDocId}/download");
+        download.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        download.Headers.Location!.ToString()
+            .ShouldContain("alt-stub.local/dl/");
+
+        var staffNoRedirect = factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            { AllowAutoRedirect = false });
+        staffNoRedirect.DefaultRequestHeaders.Authorization =
+            officer.DefaultRequestHeaders.Authorization;
+        (await staffNoRedirect.GetAsync(
+                $"{base_}/documents/{staffDocId}/download"))
+            .StatusCode.ShouldBe(HttpStatusCode.Redirect);
+
+        // Audit + loan-event spines: both triggers are attributed;
+        // the partner actor carries the explicit external prefix.
+        var audit = await officer.GetFromJsonAsync<JsonElement>(
+            $"{base_}/audit");
+        var requests = audit.EnumerateArray().Where(a =>
+            a.GetProperty("action").GetString()
+                == "preapproval_requested").ToList();
+        requests.Count.ShouldBe(2);
+        requests.Select(a => a.GetProperty("actor").GetString())
+            .ShouldContain($"partner:{partnerId}");
+
+        var events = await officer.GetFromJsonAsync<JsonElement>(
+            $"{base_}/events");
+        var eventRows = events.EnumerateArray().Where(e =>
+            e.GetProperty("eventKind").GetString()
+                == "preapproval_requested").ToList();
+        eventRows.Count.ShouldBe(2);
+        eventRows.Select(e => e.GetProperty("actor").GetString())
+            .ShouldContain($"partner:{partnerId}");
     }
 
     private static async Task<string> ServiceTokenAsync(

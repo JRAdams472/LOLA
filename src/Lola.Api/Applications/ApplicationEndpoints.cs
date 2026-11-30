@@ -214,10 +214,30 @@ public static class ApplicationEndpoints
                 string appId, PackageRequest body,
                 ClaimsPrincipal user, IMessageBus bus,
                 CancellationToken ct) => await
+            Guarded(id, async () =>
+            {
+                if (body.Kind == DisclosurePayloadBuilder.PreapprovalLetter)
+                    throw Lola.Application.Errors.DomainException.BadRequest(
+                        "use the preapproval-letters endpoint for preapproval letters");
+                return await bus.InvokeAsync<DocAccepted>(
+                    new RequestDocumentPackageCommand(id, appId,
+                        Actor(user), LolaPolicies.ScopeFor(user), body.Kind,
+                        body.ReasonCodes), ct);
+            }));
+
+        // Pre-approval letters (MPE-267) — the only generated-package
+        // channel open to linked partners. The payload is the minimal
+        // borrower-name/amount/expiry/lender shape, and the request
+        // lands on the loan-event spine with partner attribution.
+        group.MapPost("/{appId}/preapproval-letters", async (string id,
+                string appId, PreapprovalLetterRequest? body,
+                ClaimsPrincipal user, IMessageBus bus,
+                CancellationToken ct) => await
             Guarded(id, async () => await bus.InvokeAsync<DocAccepted>(
                 new RequestDocumentPackageCommand(id, appId,
-                    Actor(user), LolaPolicies.ScopeFor(user), body.Kind,
-                    body.ReasonCodes), ct)));
+                    Actor(user), LolaPolicies.ScopeFor(user),
+                    DisclosurePayloadBuilder.PreapprovalLetter, null,
+                    body?.ExpiresUtc), ct)));
 
         group.MapGet("/{appId}/documents", async (string id,
                 string appId, ClaimsPrincipal user, IMessageBus bus,
@@ -620,6 +640,7 @@ public static class ApplicationEndpoints
     public sealed record UnlockRequest(string Reason);
     public sealed record PackageRequest(
         string Kind, IReadOnlyList<string>? ReasonCodes = null);
+    public sealed record PreapprovalLetterRequest(string? ExpiresUtc);
     public sealed record ToleranceResetRequest(
         string ReasonCode, IReadOnlyList<string> FeeCodes);
     public sealed record ToleranceCureRequest(string Reason);

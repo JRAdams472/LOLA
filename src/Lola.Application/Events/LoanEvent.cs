@@ -18,6 +18,7 @@ public static class LoanEventKind
     public const string ConditionReopened = "condition_reopened";
     public const string ValidationReceived = "validation_received";
     public const string DocClassified = "doc_classified";
+    public const string PreapprovalRequested = "preapproval_requested";
     public const string PartnerLinked = "partner_linked";
     public const string PartnerRevoked = "partner_revoked";
     public const string ToleranceViolation = "tolerance_violation";

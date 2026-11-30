@@ -6,7 +6,7 @@ using Lola.Application.Identity;
 namespace Lola.Application.Admin.Tenants;
 
 /// POST /api/admin/tenants/{id}/isppr/republish-templates (MPE-191) —
-/// ops action: re-uploads the four manifest templates to the tenant's
+/// ops action: re-uploads the manifest templates to the tenant's
 /// ISPPr client as NEW versions (publish-version for existing masters,
 /// create for any that were never provisioned). No re-provisioning —
 /// client, customer, and key are untouched. Repeat calls just publish

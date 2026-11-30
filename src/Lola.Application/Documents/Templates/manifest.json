@@ -1,7 +1,8 @@
 {
   "kinds": {
     "le-package": ["loan-estimate", "initial-disclosures", "1003-summary"],
-    "adverse-action": ["adverse-action"]
+    "adverse-action": ["adverse-action"],
+    "preapproval-letter": ["preapproval-letter"]
   },
   "templates": {
     "loan-estimate": {
@@ -25,6 +26,12 @@
         "applicant", "loanAmount", "loanType", "loanPurpose",
         "termMonths", "propertyAddress", "estimatedValue",
         "salesPrice", "employment"
+      ]
+    },
+    "preapproval-letter": {
+      "fields": [
+        "borrowerName", "requestedAmount", "expirationDate",
+        "lenderName"
       ]
     },
     "adverse-action": {

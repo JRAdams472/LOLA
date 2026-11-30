@@ -24,6 +24,10 @@ public static class GetDocumentHandler
                 "document not found");
         _ = await UpdateDraftHandler.RequireAppAsync(
             apps, doc.ApplicationId, q.ActorId, q.Scope, ct);
+        if (q.Scope == ActorScope.Partner
+            && doc.Kind != DisclosurePayloadBuilder.PreapprovalLetter)
+            throw Errors.DomainException.NotFound(
+                "document not found");
         return DocWire.ToDto(doc);
     }
 }

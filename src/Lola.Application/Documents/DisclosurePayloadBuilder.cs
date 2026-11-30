@@ -30,6 +30,7 @@ public static class DisclosurePayloadBuilder
 
     public const string LePackage = "le-package";
     public const string AdverseAction = "adverse-action";
+    public const string PreapprovalLetter = "preapproval-letter";
 
     /// Build the package's documents for `kind`. `lock_`+`fees` are
     /// required for le-package (the LE prices from them); adverse-action
@@ -37,7 +38,8 @@ public static class DisclosurePayloadBuilder
     public static IReadOnlyList<DocPackageDocument> Build(
         string kind, string applicationId, ApplicationDocument doc,
         RateLockRecord? lock_, FeeBreakdownDto? fees,
-        IReadOnlyList<string>? reasonCodes = null)
+        IReadOnlyList<string>? reasonCodes = null,
+        DateTimeOffset? expiresUtc = null, string? lenderName = null)
     {
         var templates = TemplateManifest.TemplatesForKind(kind);
         return templates.Select(t => kind switch
@@ -45,6 +47,9 @@ public static class DisclosurePayloadBuilder
             AdverseAction => For(t,
                 AdversePayload(applicationId, doc, reasonCodes)),
             LePackage => For(t, LePayload(t, doc, lock_, fees)),
+            PreapprovalLetter => For(t, PreapprovalPayload(doc,
+                expiresUtc ?? DateTimeOffset.UtcNow.AddDays(90),
+                lenderName ?? "LOLA Mortgage")),
             _ => throw DomainException.BadRequest(
                 $"unknown package kind '{kind}'")
         }).ToList();
@@ -134,6 +139,34 @@ public static class DisclosurePayloadBuilder
             },
             _ => throw DomainException.BadRequest(
                 $"template '{templateId}' is not part of le-package")
+        };
+    }
+
+    /// Pre-approval letter — the deliberately minimal TPO payload:
+    /// borrower name(s), requested amount, expiry, and lender identity.
+    /// Not the application document: no SSN, DOB, income, assets, or
+    /// addresses ever cross for this template (MPE-267).
+    private static JsonObject PreapprovalPayload(
+        ApplicationDocument doc, DateTimeOffset expiresUtc,
+        string lenderName)
+    {
+        var names = BorrowerNames(doc);
+        if (names.Count == 0)
+            throw DomainException.Conflict(
+                "preapproval-letter requires a borrower name");
+        var amount = Num(doc, "loan.base_amount")
+            ?? Num(doc, "loan_amount")
+            ?? throw DomainException.Conflict(
+                "preapproval-letter requires loan_amount");
+        if (expiresUtc.Date <= DateTimeOffset.UtcNow.Date)
+            throw DomainException.BadRequest(
+                "preapproval-letter expiration must be in the future");
+        return new JsonObject
+        {
+            ["borrowerName"] = string.Join(" / ", names),
+            ["requestedAmount"] = amount,
+            ["expirationDate"] = expiresUtc.ToString("yyyy-MM-dd"),
+            ["lenderName"] = lenderName
         };
     }
 
