@@ -9,6 +9,7 @@ obj/
 *.nupkg
 msbuild.log
 TestResults/
+.sonarqube/
 
 # Node / Next.js
 node_modules/

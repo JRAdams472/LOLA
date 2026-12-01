@@ -30,20 +30,28 @@ to phase proof-of-completion.
   ```
 - **Raw fallback**: `docker logs lola-api-1 --since 30m` (JSON output).
 - **SonarQube Community Build** (`http://localhost:9000`, project key
-  `lola`): the `sonarqube` MCP server (`.devin/mcp_config.local.json`)
+  `LOLA`): the `sonarqube` MCP server (`.devin/mcp_config.local.json`)
   exposes issues/hotspots/quality-gate/measures tools; the API is plain
-  HTTP with token auth (`-u "$TOKEN:"`, token as username, empty
-  password). Rescan by mounting **source subdirs only** — a whole-repo
-  mount crawls `node_modules` and CI leftovers:
+  HTTP with token auth (`-u "$SONAR_TOKEN:"`, token as username, empty
+  password). C# analysis must use the repo-pinned SonarScanner for .NET —
+  never `sonarsource/sonar-scanner-cli` directly. With a SonarQube server
+  running and a user token generated, rescan from the repo root:
   ```bash
-  docker run --rm \
-    -v "$PWD/src:/usr/src/src" -v "$PWD/tests:/usr/src/tests" \
-    -v "$PWD/migrations:/usr/src/migrations" \
-    -e SONAR_TOKEN="$TOKEN" sonarsource/sonar-scanner-cli \
-    -Dsonar.host.url=http://host.docker.internal:9000 -Dsonar.projectKey=lola \
-    -Dsonar.sources=. -Dsonar.exclusions='**/bin/**,**/obj/**' \
-    -Dsonar.cs.vscoveragexml.reportsPaths=coverage.xml
+  export SONAR_HOST_URL=http://127.0.0.1:9000
+  export SONAR_TOKEN=<generated-token>   # never commit or print this
+  export SONAR_PROJECT_KEY=LOLA
+  bash tools/sonarscan.sh                # begin/build/end + explicit gate poll
   ```
+  `tools/sonarscan.sh` runs from the repo root with `sonar.scanner.scanAll=false`
+  so analysis stays bounded to MSBuild solution content instead of crawling a
+  dirty checkout. Its exclusions are defense-in-depth for dependency, build,
+  test-output, tenant-data, local-secret, and wiki-shot evidence/output trees
+  (`node_modules`, `bin`, `obj`, `TestResults`, `data`, local `.env` files,
+  local `.devin` config, `tools/wiki-shots/evidence`, `tools/wiki-shots/out`).
+  After the scan, query
+  `GET /api/issues/search?componentKeys=LOLA&resolved=false&ps=1` with
+  the token as the basic-auth username and an empty password, then report
+  the response's `total` as the final open-issue count.
 - **MCP helpers configured** (`.devin/mcp_config.local.json`, gitignored):
   `playwright` (real screenshots for UI proof), `linear` (ticket
   workflow), `github`, `sonarqube`.
