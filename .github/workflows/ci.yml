@@ -268,12 +268,20 @@ jobs:
           CLAMAV_ADDR: localhost:3310
         run: >
           dotnet test -c Release --collect:"XPlat Code Coverage" --
-          DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=lcov
+          DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=lcov,cobertura
       - name: coverage floor (80%/area)
         if: ${{ hashFiles('**/*.slnx', '**/*.sln') != '' }}
         run: |
           mapfile -t files < <(find . -name "coverage.info" -o -name "*.lcov.info" | sort)
           node tools/covercheck.mjs "${files[@]}"
+      - name: upload cobertura coverage
+        if: ${{ hashFiles('**/*.slnx', '**/*.sln') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dotnet-cobertura
+          path: tests/**/TestResults/**/coverage.cobertura.xml
+          if-no-files-found: error
+          retention-days: 1
 
   web:
     name: Web — lint / typecheck / test / build
@@ -323,21 +331,42 @@ jobs:
             sleep 4
           done
           docker logs sonarqube --tail 80; exit 1
-      - name: Scanner token + scan + quality gate
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: ${{ hashFiles('**/*.slnx', '**/*.sln') != '' }}
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: ${{ hashFiles('**/*.slnx', '**/*.sln') != '' }}
+        with:
+          node-version: 24
+      - name: Download cobertura coverage
+        if: ${{ hashFiles('**/*.slnx', '**/*.sln') != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dotnet-cobertura
+          path: .
+      - name: Generate scanner token
         if: ${{ hashFiles('**/*.slnx', '**/*.sln') != '' }}
         env:
           # Default admin cred for the ephemeral in-CI SonarQube instance only.
           SONAR_ADMIN_CRED: admin:admin
         run: |
-          token=$(curl -sf -u "$SONAR_ADMIN_CRED" \
-            -X POST http://localhost:9000/api/user_tokens/generate?name=ci \
-            | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+          response=$(curl -sf --retry 3 --retry-all-errors -u "$SONAR_ADMIN_CRED" \
+            -X POST http://localhost:9000/api/user_tokens/generate?name=ci)
+          token=$(node -e 'const body=JSON.parse(process.argv[1]); process.stdout.write(body.token ?? "")' "$response")
           [ -n "$token" ] || { echo "token generation failed"; exit 1; }
-          docker run --rm --network host \
-            -e SONAR_TOKEN=$token \
-            -e SONAR_HOST_URL=http://localhost:9000 \
-            -v "$PWD:/usr/src" \
-            sonarsource/sonar-scanner-cli
+          echo "::add-mask::$token"
+          echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+      - name: SonarScanner for .NET scan + quality gate
+        if: ${{ hashFiles('**/*.slnx', '**/*.sln') != '' }}
+        env:
+          SONAR_HOST_URL: http://localhost:9000
+          SONAR_PROJECT_KEY: LOLA
+        run: |
+          coverage_count=$(find . -path '*/TestResults/*/coverage.cobertura.xml' | wc -l)
+          echo "Cobertura reports available to scanner: $coverage_count"
+          [ "$coverage_count" -gt 0 ] || { echo "cobertura artifact did not materialize"; exit 1; }
+          bash tools/sonarscan.sh
 
   automerge:
     name: Auto-merge (allowlisted diffs only)

@@ -5,5 +5,6 @@
        any new warning fails the build locally and in CI. -->
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/TestResults/**</DefaultItemExcludes>
   </PropertyGroup>
 </Project>
