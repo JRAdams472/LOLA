@@ -44,7 +44,17 @@ silent flags.
 | M24 | HMDA — LAR field catalog paths + collection UI/validation, edit checks (syntactical/validity/quality tiers), pipe-delimited LAR export, reporting-year snapshots | MPE-302 | M21 |
 | M25 | AUS adapters — DU + LPA submission/response implementations behind `VendorKind.Aus`; per-vendor `VendorEgress` allowlists; findings→conditions auto-population; contract fixtures | MPE-303 | M21 |
 | M26 | Credit tri-merge + AVM — bureau adapter behind `VendorKind.Credit` (tri-merge merge rules, VantageScore 4.0 / FICO 10T model tagging); `VendorKind.Avm` seam extension + adapter (value/confidence normalization into the application doc) | MPE-304 | M25 |
-| M27 | Compliance hardening, UAT & close-out — threat-model delta (regulatory data surface + new egress kinds), UAT matrix extension, wiki/runbook refresh, program gate, close-out tickets | MPE-305 | M21–M26 |
+| M27 | Compliance hardening, UAT & close-out — threat-model delta (regulatory data surface + new egress kinds), UAT matrix extension, wiki/runbook refresh, program gate, close-out tickets | MPE-305 | M21–M26 + MPE-439 |
+
+## Emergency dependency-security prerequisite
+
+MPE-439 (December 2026 dependency security remediation) is a hard
+prerequisite for M27. It patches the .NET 10 servicing line and clears the
+NuGet/npm vulnerability gates that currently block Dependabot CI. This is a
+toolchain/dependency remediation only: LOLA remains on `net10.0` per
+ADR-0001, uses the latest package versions that explicitly support .NET 10,
+and does not migrate to .NET 11 without a separate amended ADR and explicit
+approval.
 
 ## Per-milestone ADR/invariant mapping
 
